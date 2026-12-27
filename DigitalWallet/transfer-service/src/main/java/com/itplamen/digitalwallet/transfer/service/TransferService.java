@@ -1,6 +1,10 @@
 package com.itplamen.digitalwallet.transfer.service;
 
-import com.itplamen.digitalwallet.transfer.dto.TransferInitiationResult;
+import com.itplamen.digitalwallet.platform.idempotency.service.IdempotentExecutor;
+import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOperation;
+import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOutcome;
+import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentResult;
+import com.itplamen.digitalwallet.transfer.dto.TransferResponse;
 import com.itplamen.digitalwallet.transfer.dto.TransferRequest;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
@@ -15,6 +19,7 @@ import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -26,16 +31,32 @@ public class TransferService {
     private final TransferRepository transferRepository;
     private final TransferAuditService transferAuditService;
     private final TransferEventOutboxService transferEventOutboxService;
-    private final TransferIdempotencyService transferIdempotencyService;
+    private final IdempotentExecutor idempotentExecutor;
     private final InboxMessageRepository inboxMessageRepository;
     private final TransactionalOperator transactionalOperator;
 
+    private static final int CREATED_RESPONSE_STATUS = 201;
     private static final String WALLET_SETTLED_CONSUMER = "transfer-wallet-settled";
     private static final String WALLET_NOT_SETTLED_CONSUMER = "transfer-wallet-not-settled";
     private static final String ACCOUNTS_REJECTED_CONSUMER = "transfer-accounts-rejected";
 
-    public Mono<TransferInitiationResult> initiateTransfer(String idempotencyKey, TransferRequest request) {
-        return transferIdempotencyService.execute(idempotencyKey, request, this::createTransfer);
+    public Mono<IdempotentResult<TransferResponse>> initiateTransfer(String idempotencyKey, TransferRequest request) {
+        TransferRequest normalizedRequest = normalize(request);
+        return idempotentExecutor.execute(idempotencyKey, new IdempotentOperation<>(
+                normalizedRequest,
+                CREATED_RESPONSE_STATUS,
+                TransferResponse.class,
+                () -> createTransfer(normalizedRequest)
+                        .map(transfer -> new IdempotentOutcome<>(
+                                transfer.getId(), new TransferResponse(transfer.getId(), transfer.getStatus())))));
+    }
+
+    private TransferRequest normalize(TransferRequest request) {
+        return new TransferRequest(
+                request.sourceAccountId(),
+                request.targetAccountId(),
+                request.amount().stripTrailingZeros(),
+                request.currency().toUpperCase(Locale.ROOT));
     }
 
     public Mono<Transfer> getTransfer(UUID transferId) {

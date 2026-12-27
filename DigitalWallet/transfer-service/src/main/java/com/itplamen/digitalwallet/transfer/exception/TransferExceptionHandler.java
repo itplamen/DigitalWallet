@@ -2,6 +2,7 @@ package com.itplamen.digitalwallet.transfer.exception;
 
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import com.itplamen.digitalwallet.platform.idempotency.exception.IdempotencyConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;

@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.transfer.dto;
 
+import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentRequest;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -25,7 +26,7 @@ public record TransferRequest(
         @NotBlank(message = "Currency is required")
         @Pattern(regexp = "[A-Za-z]{3}", message = "Currency must be a 3-letter code")
         String currency
-) {
+) implements IdempotentRequest {
     @AssertTrue(message = "Source and target accounts must be different")
     public boolean isAccountPairValid() {
         return sourceAccountId == null || targetAccountId == null || !sourceAccountId.equals(targetAccountId);
