@@ -10,6 +10,7 @@ import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
 import com.itplamen.digitalwallet.transfer.exception.InvalidTransferStatusTransitionException;
 import com.itplamen.digitalwallet.transfer.exception.TransferNotFoundException;
+import com.itplamen.digitalwallet.transfer.mapper.TransferMapper;
 import com.itplamen.digitalwallet.transfer.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.transfer.repository.TransferRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ import java.util.UUID;
 public class TransferService {
 
     private final TransferRepository transferRepository;
+    private final TransferMapper transferMapper;
     private final TransferAuditService transferAuditService;
     private final TransferEventOutboxService transferEventOutboxService;
     private final IdempotentExecutor idempotentExecutor;
@@ -154,7 +156,7 @@ public class TransferService {
     }
 
     private Mono<Transfer> createTransfer(TransferRequest request) {
-        Transfer newTransfer = buildTransfer(request);
+        Transfer newTransfer = transferMapper.toEntity(request);
 
         return transferRepository.save(newTransfer)
                 .flatMap(savedTransfer -> {
@@ -164,16 +166,5 @@ public class TransferService {
                 })
                 .doOnSuccess(transfer -> log.info("Successfully initiated transfer ID: {}", transfer.getId()))
                 .doOnError(error -> log.error("Failed to initiate transfer", error));
-    }
-
-    private Transfer buildTransfer(TransferRequest request) {
-        return Transfer.builder()
-                .sourceAccountId(request.sourceAccountId())
-                .targetAccountId(request.targetAccountId())
-                .amount(request.amount())
-                .currency(request.currency())
-                .status(TransferStatus.PENDING)
-                .createdAt(Instant.now())
-                .build();
     }
 }
