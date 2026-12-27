@@ -1,4 +1,4 @@
-package com.itplamen.digitalwallet.notificationservice.entity;
+package com.itplamen.digitalwallet.platform.inbox.entity;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

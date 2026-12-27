@@ -1,16 +1,15 @@
 package com.itplamen.digitalwallet.wallet.service;
 
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.FundsReservationFailedEvent;
 import com.itplamen.digitalwallet.wallet.event.FundsReservedEvent;
 import com.itplamen.digitalwallet.wallet.event.PaymentAccountValidatedEvent;
-import com.itplamen.digitalwallet.wallet.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
@@ -27,23 +26,19 @@ public class WithdrawalReservationService {
     private final WalletRepository walletRepository;
     private final WalletEventStore walletEventStore;
     private final WalletOutboxService walletOutboxService;
-    private final InboxMessageRepository inboxMessageRepository;
+    private final InboxMessageProcessor inboxMessageProcessor;
     private final ReservationRepository reservationRepository;
-    private final TransactionalOperator transactionalOperator;
 
     public Mono<Void> reserveFunds(UUID eventId, PaymentAccountValidatedEvent payload) {
         return Mono.defer(() -> {
-                    validate(payload);
-                    return inboxMessageRepository.insert(eventId, CONSUMER, Instant.now())
-                            .flatMap(inserted -> inserted == 0
+            validate(payload);
+            return inboxMessageProcessor.process(eventId, CONSUMER, () ->
+                    reservationRepository.findByPaymentId(payload.paymentId())
+                            .hasElement()
+                            .flatMap(alreadyReserved -> alreadyReserved
                                     ? Mono.empty()
-                                    : reservationRepository.findByPaymentId(payload.paymentId())
-                                            .hasElement()
-                                            .flatMap(alreadyReserved -> alreadyReserved
-                                                    ? Mono.empty()
-                                                    : reserve(payload)));
-                })
-                .as(transactionalOperator::transactional);
+                                    : reserve(payload)));
+        });
     }
 
     private Mono<Void> reserve(PaymentAccountValidatedEvent payload) {

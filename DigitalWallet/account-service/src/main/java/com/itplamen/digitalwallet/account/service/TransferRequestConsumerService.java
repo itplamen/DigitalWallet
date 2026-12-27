@@ -2,6 +2,7 @@ package com.itplamen.digitalwallet.account.service;
 
 import com.itplamen.digitalwallet.account.event.AccountsRejectedEvent;
 import com.itplamen.digitalwallet.account.event.TransferRequestedEvent;
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;

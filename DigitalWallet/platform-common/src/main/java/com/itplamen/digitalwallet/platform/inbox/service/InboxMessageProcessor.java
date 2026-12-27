@@ -1,8 +1,7 @@
-package com.itplamen.digitalwallet.account.service;
+package com.itplamen.digitalwallet.platform.inbox.service;
 
-import com.itplamen.digitalwallet.account.repository.InboxMessageRepository;
+import com.itplamen.digitalwallet.platform.inbox.repository.InboxMessageRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
@@ -10,17 +9,16 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-@Service
 @RequiredArgsConstructor
 public class InboxMessageProcessor {
 
     private final InboxMessageRepository inboxMessageRepository;
     private final TransactionalOperator transactionalOperator;
 
-    public Mono<Void> process(UUID eventId, String consumer, Supplier<Mono<Void>> operation) {
+    public <T> Mono<T> process(UUID eventId, String consumer, Supplier<Mono<T>> operation) {
         return inboxMessageRepository.insert(eventId, consumer, Instant.now())
                 .flatMap(inserted -> inserted == 0
-                        ? Mono.empty()
+                        ? Mono.<T>empty()
                         : Mono.defer(operation))
                 .as(transactionalOperator::transactional);
     }

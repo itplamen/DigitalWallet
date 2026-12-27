@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.paymentservice.service;
 
 import com.itplamen.digitalwallet.paymentservice.event.PaymentAccountRejectedEvent;
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;

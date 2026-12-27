@@ -1,11 +1,11 @@
 package com.itplamen.digitalwallet.wallet.service;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
-import com.itplamen.digitalwallet.wallet.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
@@ -13,7 +13,6 @@ import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -31,27 +30,25 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class WalletService {
 
+    private static final String ACCOUNTS_VALIDATED_CONSUMER = "wallet-accounts-validated";
+
     private final ObjectMapper objectMapper;
     private final WalletRepository walletRepository;
     private final WalletEventStore walletEventStore;
-    private final InboxMessageRepository inboxMessageRepository;
+    private final InboxMessageProcessor inboxMessageProcessor;
     private final ReservationRepository reservationRepository;
     private final OutboxMessageRepository outboxRepository;
-    private final TransactionalOperator transactionalOperator;
 
     public Mono<Void> processAccountsValidated(UUID eventId, TransferEventPayload payload) {
         return Mono.defer(() -> {
-                    validate(payload);
-                    return inboxMessageRepository.insert(eventId, "wallet-accounts-validated", Instant.now())
-                            .flatMap(inserted -> inserted == 0
+            validate(payload);
+            return inboxMessageProcessor.process(eventId, ACCOUNTS_VALIDATED_CONSUMER, () ->
+                    reservationRepository.findByPaymentId(payload.id())
+                            .hasElement()
+                            .flatMap(alreadyProcessed -> alreadyProcessed
                                     ? Mono.empty()
-                                    : reservationRepository.findByPaymentId(payload.id())
-                                            .hasElement()
-                                            .flatMap(alreadyProcessed -> alreadyProcessed
-                                                    ? Mono.empty()
-                                                    : settleTransfer(payload)));
-                })
-                .as(transactionalOperator::transactional);
+                                    : settleTransfer(payload)));
+        });
     }
 
     private Mono<Void> settleTransfer(TransferEventPayload payload) {

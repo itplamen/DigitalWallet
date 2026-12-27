@@ -9,7 +9,7 @@ import com.itplamen.digitalwallet.transfer.dto.TransferResponse;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
 import com.itplamen.digitalwallet.transfer.mapper.TransferMapper;
-import com.itplamen.digitalwallet.transfer.repository.InboxMessageRepository;
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.transfer.repository.TransferRepository;
 import com.itplamen.digitalwallet.transfer.service.TransferAuditService;
 import com.itplamen.digitalwallet.transfer.service.TransferEventOutboxService;
@@ -22,7 +22,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -53,9 +52,7 @@ class TransferServiceInitiationTest {
     @Mock
     private IdempotentExecutor idempotentExecutor;
     @Mock
-    private InboxMessageRepository inboxMessageRepository;
-    @Mock
-    private TransactionalOperator transactionalOperator;
+    private InboxMessageProcessor inboxMessageProcessor;
 
     private TransferService transferService;
     private UUID transferId;
@@ -68,8 +65,7 @@ class TransferServiceInitiationTest {
                 transferAuditService,
                 transferEventOutboxService,
                 idempotentExecutor,
-                inboxMessageRepository,
-                transactionalOperator);
+                inboxMessageProcessor);
         transferId = UUID.randomUUID();
 
         lenient().when(idempotentExecutor.execute(eq(IDEMPOTENCY_KEY), any(IdempotentOperation.class)))

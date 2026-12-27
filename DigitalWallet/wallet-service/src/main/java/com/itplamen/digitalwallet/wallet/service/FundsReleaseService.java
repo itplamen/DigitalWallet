@@ -1,16 +1,15 @@
 package com.itplamen.digitalwallet.wallet.service;
 
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.FundsReleasedEvent;
 import com.itplamen.digitalwallet.wallet.event.PayoutFailedEvent;
-import com.itplamen.digitalwallet.wallet.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -25,24 +24,20 @@ public class FundsReleaseService {
     private final WalletRepository walletRepository;
     private final WalletEventStore walletEventStore;
     private final WalletOutboxService walletOutboxService;
-    private final InboxMessageRepository inboxMessageRepository;
+    private final InboxMessageProcessor inboxMessageProcessor;
     private final ReservationRepository reservationRepository;
-    private final TransactionalOperator transactionalOperator;
 
     public Mono<Void> releaseFunds(UUID eventId, PayoutFailedEvent payload) {
         return Mono.defer(() -> {
-                    if (payload == null || payload.paymentId() == null) {
-                        return Mono.error(new IllegalArgumentException("PayoutFailed event has no paymentId"));
-                    }
+            if (payload == null || payload.paymentId() == null) {
+                return Mono.error(new IllegalArgumentException("PayoutFailed event has no paymentId"));
+            }
 
-                    return inboxMessageRepository.insert(eventId, CONSUMER, Instant.now())
-                            .flatMap(inserted -> inserted == 0
-                                    ? Mono.empty()
-                                    : reservationRepository.findByPaymentId(payload.paymentId())
-                                            .filter(reservation -> reservation.getStatus() == ReservationStatus.ACTIVE)
-                                            .flatMap(this::release));
-                })
-                .as(transactionalOperator::transactional);
+            return inboxMessageProcessor.process(eventId, CONSUMER, () ->
+                    reservationRepository.findByPaymentId(payload.paymentId())
+                            .filter(reservation -> reservation.getStatus() == ReservationStatus.ACTIVE)
+                            .flatMap(this::release));
+        });
     }
 
     private Mono<Void> release(Reservation reservation) {

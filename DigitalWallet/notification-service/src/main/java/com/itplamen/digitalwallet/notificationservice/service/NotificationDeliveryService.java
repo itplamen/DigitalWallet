@@ -3,13 +3,12 @@ package com.itplamen.digitalwallet.notificationservice.service;
 import com.itplamen.digitalwallet.notificationservice.dto.NotificationEvent;
 import com.itplamen.digitalwallet.notificationservice.entity.NotificationRecord;
 import com.itplamen.digitalwallet.notificationservice.entity.Recipient;
-import com.itplamen.digitalwallet.notificationservice.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.notificationservice.repository.NotificationRepository;
 import com.itplamen.digitalwallet.notificationservice.repository.RecipientRepository;
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -28,23 +27,19 @@ public class NotificationDeliveryService {
     private static final String PAYMENT_CONSUMER = "notification-payment-events";
     private static final String ACCOUNT_CONSUMER = "notification-account-events";
 
-    private final InboxMessageRepository inboxMessageRepository;
+    private final InboxMessageProcessor inboxMessageProcessor;
     private final NotificationRepository notificationRepository;
     private final RecipientRepository recipientRepository;
     private final EmailSender emailSender;
     private final SseNotificationHub sseNotificationHub;
-    private final TransactionalOperator transactionalOperator;
 
     public Mono<Void> processAccountCreated(UUID eventId, AccountCreatedEvent event) {
         if (event.accountId() == null) {
             return Mono.error(new IllegalArgumentException("AccountCreated payload has no account ID"));
         }
 
-        return inboxMessageRepository.insert(eventId, ACCOUNT_CONSUMER, Instant.now())
-                .flatMap(inserted -> inserted == 0
-                        ? Mono.empty()
-                        : recipientRepository.upsert(event.accountId(), event.email(), event.name(), Instant.now()).then())
-                .as(transactionalOperator::transactional);
+        return inboxMessageProcessor.process(eventId, ACCOUNT_CONSUMER, () ->
+                recipientRepository.upsert(event.accountId(), event.email(), event.name(), Instant.now()).then());
     }
 
     public Mono<Void> processTransfer(
@@ -60,20 +55,14 @@ public class NotificationDeliveryService {
             return Mono.error(new IllegalArgumentException("Transfer notification payload must contain transfer and account IDs"));
         }
 
-        return inboxMessageRepository.insert(eventId, TRANSFER_CONSUMER, Instant.now())
-                .flatMap(inserted -> {
-                    if (inserted == 0) {
-                        return Mono.empty();
-                    }
+        return inboxMessageProcessor.process(eventId, TRANSFER_CONSUMER, () -> {
+            NotificationEvent notificationEvent = new NotificationEvent(eventId, transferId, null, status, reason, amount, currency);
+            NotificationContent content = transferContent(notificationEvent);
 
-                    NotificationEvent notificationEvent = new NotificationEvent(eventId, transferId, null, status, reason, amount, currency);
-                    NotificationContent content = transferContent(notificationEvent);
-
-                    return Flux.fromIterable(List.of(sourceAccountId, targetAccountId).stream().distinct().toList())
-                            .concatMap(accountId -> deliverToAccount(accountId, notificationEvent, content))
-                            .then();
-                })
-                .as(transactionalOperator::transactional);
+            return Flux.fromIterable(List.of(sourceAccountId, targetAccountId).stream().distinct().toList())
+                    .concatMap(accountId -> deliverToAccount(accountId, notificationEvent, content))
+                    .then();
+        });
     }
 
     public Mono<Void> processPayment(
@@ -89,17 +78,11 @@ public class NotificationDeliveryService {
             return Mono.error(new IllegalArgumentException("Payment notification payload must contain payment and account IDs"));
         }
 
-        return inboxMessageRepository.insert(eventId, PAYMENT_CONSUMER, Instant.now())
-                .flatMap(inserted -> {
-                    if (inserted == 0) {
-                        return Mono.empty();
-                    }
+        return inboxMessageProcessor.process(eventId, PAYMENT_CONSUMER, () -> {
+            NotificationEvent notificationEvent = new NotificationEvent(eventId, null, paymentId, status, reason, amount, currency);
 
-                    NotificationEvent notificationEvent = new NotificationEvent(eventId, null, paymentId, status, reason, amount, currency);
-
-                    return deliverToAccount(accountId, notificationEvent, paymentContent(kind, notificationEvent));
-                })
-                .as(transactionalOperator::transactional);
+            return deliverToAccount(accountId, notificationEvent, paymentContent(kind, notificationEvent));
+        });
     }
 
     private NotificationContent transferContent(NotificationEvent event) {

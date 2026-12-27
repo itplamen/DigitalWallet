@@ -1,17 +1,15 @@
-package com.itplamen.digitalwallet.paymentservice.repository;
+package com.itplamen.digitalwallet.platform.inbox.repository;
 
-import com.itplamen.digitalwallet.paymentservice.entity.InboxMessage;
+import com.itplamen.digitalwallet.platform.inbox.entity.InboxMessage;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
-import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Repository
 public interface InboxMessageRepository extends ReactiveCrudRepository<InboxMessage, UUID> {
 
     @Modifying

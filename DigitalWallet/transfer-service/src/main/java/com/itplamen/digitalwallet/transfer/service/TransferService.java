@@ -1,22 +1,21 @@
 package com.itplamen.digitalwallet.transfer.service;
 
-import com.itplamen.digitalwallet.platform.idempotency.service.IdempotentExecutor;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOperation;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOutcome;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentResult;
-import com.itplamen.digitalwallet.transfer.dto.TransferResponse;
+import com.itplamen.digitalwallet.platform.idempotency.service.IdempotentExecutor;
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.transfer.dto.TransferRequest;
+import com.itplamen.digitalwallet.transfer.dto.TransferResponse;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
 import com.itplamen.digitalwallet.transfer.exception.InvalidTransferStatusTransitionException;
 import com.itplamen.digitalwallet.transfer.exception.TransferNotFoundException;
 import com.itplamen.digitalwallet.transfer.mapper.TransferMapper;
-import com.itplamen.digitalwallet.transfer.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.transfer.repository.TransferRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -34,8 +33,7 @@ public class TransferService {
     private final TransferAuditService transferAuditService;
     private final TransferEventOutboxService transferEventOutboxService;
     private final IdempotentExecutor idempotentExecutor;
-    private final InboxMessageRepository inboxMessageRepository;
-    private final TransactionalOperator transactionalOperator;
+    private final InboxMessageProcessor inboxMessageProcessor;
 
     private static final int CREATED_RESPONSE_STATUS = 201;
     private static final String WALLET_SETTLED_CONSUMER = "transfer-wallet-settled";
@@ -65,39 +63,32 @@ public class TransferService {
         return transferRepository.findById(transferId)
                 .switchIfEmpty(Mono.error(new TransferNotFoundException(transferId)));
     }
-
     public Mono<Void> processWalletTransferSettled(UUID eventId, UUID transferId) {
-        return inboxMessageRepository.insert(eventId, WALLET_SETTLED_CONSUMER, Instant.now())
-                .flatMap(inserted -> {
-                    if (inserted == 0) {
-                        return Mono.empty();
-                    }
-                    return transferRepository.findById(transferId)
-                            .switchIfEmpty(Mono.error(new TransferNotFoundException(transferId)))
-                            .flatMap(transfer -> {
-                                if (transfer.getStatus() == TransferStatus.COMPLETED) {
-                                    return Mono.empty();
-                                }
-                                if (!isAllowedTransition(transfer.getStatus(), TransferStatus.COMPLETED)) {
-                                    return Mono.error(new InvalidTransferStatusTransitionException(
-                                            transferId, transfer.getStatus(), TransferStatus.COMPLETED));
-                                }
+        return inboxMessageProcessor.process(eventId, WALLET_SETTLED_CONSUMER, () ->
+                transferRepository.findById(transferId)
+                        .switchIfEmpty(Mono.error(new TransferNotFoundException(transferId)))
+                        .flatMap(transfer -> {
+                            if (transfer.getStatus() == TransferStatus.COMPLETED) {
+                                return Mono.empty();
+                            }
+                            if (!isAllowedTransition(transfer.getStatus(), TransferStatus.COMPLETED)) {
+                                return Mono.error(new InvalidTransferStatusTransitionException(
+                                        transferId, transfer.getStatus(), TransferStatus.COMPLETED));
+                            }
 
-                                Instant now = Instant.now();
-                                TransferStatus previousStatus = transfer.getStatus();
-                                transfer.setStatus(TransferStatus.COMPLETED);
-                                transfer.setUpdatedAt(now);
-                                return transferRepository.save(transfer)
-                                        .flatMap(saved -> transferAuditService.recordStatusTransition(
-                                                        transferId,
-                                                        previousStatus,
-                                                        TransferStatus.COMPLETED,
-                                                        "WalletTransferSettled",
-                                                        now)
-                                                .then(transferEventOutboxService.saveCompleted(saved)));
-                            });
-                })
-                .as(transactionalOperator::transactional);
+                            Instant now = Instant.now();
+                            TransferStatus previousStatus = transfer.getStatus();
+                            transfer.setStatus(TransferStatus.COMPLETED);
+                            transfer.setUpdatedAt(now);
+                            return transferRepository.save(transfer)
+                                    .flatMap(saved -> transferAuditService.recordStatusTransition(
+                                                    transferId,
+                                                    previousStatus,
+                                                    TransferStatus.COMPLETED,
+                                                    "WalletTransferSettled",
+                                                    now)
+                                            .then(transferEventOutboxService.saveCompleted(saved)));
+                        }));
     }
 
     public Mono<Void> processAccountsRejected(UUID eventId, UUID transferId, String reason) {
@@ -109,38 +100,32 @@ public class TransferService {
     }
 
     private Mono<Void> processTransferFailed(UUID eventId, UUID transferId, String reason, String consumer) {
-        return inboxMessageRepository.insert(eventId, consumer, Instant.now())
-                .flatMap(inserted -> {
-                    if (inserted == 0) {
-                        return Mono.empty();
-                    }
+        return inboxMessageProcessor.process(eventId, consumer, () ->
+                transferRepository.findById(transferId)
+                        .switchIfEmpty(Mono.error(new TransferNotFoundException(transferId)))
+                        .flatMap(transfer -> {
+                            if (transfer.getStatus() == TransferStatus.FAILED) {
+                                return Mono.empty();
+                            }
+                            if (!isAllowedTransition(transfer.getStatus(), TransferStatus.FAILED)) {
+                                return Mono.error(new InvalidTransferStatusTransitionException(
+                                        transferId, transfer.getStatus(), TransferStatus.FAILED));
+                            }
 
-                    return transferRepository.findById(transferId)
-                            .switchIfEmpty(Mono.error(new TransferNotFoundException(transferId)))
-                            .flatMap(transfer -> {
-                                if (transfer.getStatus() == TransferStatus.FAILED) {
-                                    return Mono.empty();
-                                }
-                                if (!isAllowedTransition(transfer.getStatus(), TransferStatus.FAILED)) {
-                                    return Mono.error(new InvalidTransferStatusTransitionException(transferId, transfer.getStatus(), TransferStatus.FAILED));
-                                }
+                            Instant now = Instant.now();
+                            TransferStatus previousStatus = transfer.getStatus();
+                            transfer.setStatus(TransferStatus.FAILED);
+                            transfer.setUpdatedAt(now);
 
-                                Instant now = Instant.now();
-                                TransferStatus previousStatus = transfer.getStatus();
-                                transfer.setStatus(TransferStatus.FAILED);
-                                transfer.setUpdatedAt(now);
-
-                                return transferRepository.save(transfer)
-                                        .flatMap(saved -> transferAuditService.recordStatusTransition(
-                                                        transferId,
-                                                        previousStatus,
-                                                        TransferStatus.FAILED,
-                                                        reason,
-                                                        now)
-                                                .then(transferEventOutboxService.saveFailed(saved, reason)));
-                            });
-                })
-                .as(transactionalOperator::transactional);
+                            return transferRepository.save(transfer)
+                                    .flatMap(saved -> transferAuditService.recordStatusTransition(
+                                                    transferId,
+                                                    previousStatus,
+                                                    TransferStatus.FAILED,
+                                                    reason,
+                                                    now)
+                                            .then(transferEventOutboxService.saveFailed(saved, reason)));
+                        }));
     }
 
     private boolean isAllowedTransition(TransferStatus current, TransferStatus target) {

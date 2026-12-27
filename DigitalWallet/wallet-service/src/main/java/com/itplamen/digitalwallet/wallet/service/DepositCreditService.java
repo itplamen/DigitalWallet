@@ -1,13 +1,12 @@
 package com.itplamen.digitalwallet.wallet.service;
 
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.DepositConfirmedEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletCreditedEvent;
-import com.itplamen.digitalwallet.wallet.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -22,18 +21,14 @@ public class DepositCreditService {
     private final WalletRepository walletRepository;
     private final WalletEventStore walletEventStore;
     private final WalletOutboxService walletOutboxService;
-    private final InboxMessageRepository inboxMessageRepository;
-    private final TransactionalOperator transactionalOperator;
+    private final InboxMessageProcessor inboxMessageProcessor;
 
     public Mono<Void> creditWallet(UUID eventId, DepositConfirmedEvent payload) {
         return Mono.defer(() -> {
-                    validate(payload);
-                    return inboxMessageRepository.insert(eventId, CONSUMER, Instant.now())
-                            .flatMap(inserted -> inserted == 0
-                                    ? Mono.empty()
-                                    : findWallet(payload).flatMap(wallet -> credit(payload, wallet)));
-                })
-                .as(transactionalOperator::transactional);
+            validate(payload);
+            return inboxMessageProcessor.process(eventId, CONSUMER, () ->
+                    findWallet(payload).flatMap(wallet -> credit(payload, wallet)));
+        });
     }
 
     private Mono<Wallet> findWallet(DepositConfirmedEvent payload) {

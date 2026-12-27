@@ -4,6 +4,7 @@ import com.itplamen.digitalwallet.paymentservice.entity.Payment;
 import com.itplamen.digitalwallet.paymentservice.entity.PaymentStatus;
 import com.itplamen.digitalwallet.paymentservice.event.FundsCapturedEvent;
 import com.itplamen.digitalwallet.paymentservice.repository.PaymentRepository;
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;

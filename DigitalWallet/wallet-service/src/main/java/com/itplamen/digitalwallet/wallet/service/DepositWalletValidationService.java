@@ -1,15 +1,14 @@
 package com.itplamen.digitalwallet.wallet.service;
 
+import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.DepositWalletRejectedEvent;
 import com.itplamen.digitalwallet.wallet.event.DepositWalletValidatedEvent;
 import com.itplamen.digitalwallet.wallet.event.PaymentAccountValidatedEvent;
-import com.itplamen.digitalwallet.wallet.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -25,16 +24,13 @@ public class DepositWalletValidationService {
 
     private final WalletRepository walletRepository;
     private final WalletOutboxService walletOutboxService;
-    private final InboxMessageRepository inboxMessageRepository;
-    private final TransactionalOperator transactionalOperator;
+    private final InboxMessageProcessor inboxMessageProcessor;
 
     public Mono<Void> validateWallet(UUID eventId, PaymentAccountValidatedEvent payload) {
         return Mono.defer(() -> {
-                    validate(payload);
-                    return inboxMessageRepository.insert(eventId, CONSUMER, Instant.now())
-                            .flatMap(inserted -> inserted == 0 ? Mono.empty() : checkWallet(payload));
-                })
-                .as(transactionalOperator::transactional);
+            validate(payload);
+            return inboxMessageProcessor.process(eventId, CONSUMER, () -> checkWallet(payload));
+        });
     }
 
     private Mono<Void> checkWallet(PaymentAccountValidatedEvent payload) {
