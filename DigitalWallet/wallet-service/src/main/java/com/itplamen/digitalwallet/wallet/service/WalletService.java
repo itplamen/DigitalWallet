@@ -2,20 +2,15 @@ package com.itplamen.digitalwallet.wallet.service;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
-import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
-import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
-import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -32,12 +27,11 @@ public class WalletService {
 
     private static final String ACCOUNTS_VALIDATED_CONSUMER = "wallet-accounts-validated";
 
-    private final ObjectMapper objectMapper;
     private final WalletRepository walletRepository;
     private final WalletEventStore walletEventStore;
     private final InboxMessageProcessor inboxMessageProcessor;
     private final ReservationRepository reservationRepository;
-    private final OutboxMessageRepository outboxRepository;
+    private final WalletOutboxService walletOutboxService;
 
     public Mono<Void> processAccountsValidated(UUID eventId, TransferEventPayload payload) {
         return Mono.defer(() -> {
@@ -161,36 +155,14 @@ public class WalletService {
 
     private Mono<Void> recordResult(UUID transferId, String status, String reason, String eventType) {
         Instant now = Instant.now();
-        return saveOutbox(transferId, eventType, new WalletTransferOutcome(transferId, status, reason), now);
+        return walletOutboxService.save(transferId, eventType, new WalletTransferOutcome(transferId, status, reason), now);
     }
 
     private Mono<Void> saveBalanceEvent(
             TransferEventPayload payload, UUID walletId, String eventType, Instant createdAt) {
-        return saveOutbox(payload.id(), eventType,
+        return walletOutboxService.save(payload.id(), eventType,
                 new WalletBalanceEvent(payload.id(), walletId, payload.amount(), normalizeCurrency(payload.currency())),
                 createdAt);
-    }
-
-    private Mono<Void> saveOutbox(
-            UUID transferId,
-            String eventType,
-            Object eventPayload,
-            Instant createdAt) {
-        try {
-            String jsonPayload = objectMapper.writeValueAsString(eventPayload);
-            OutboxMessage outbox = OutboxMessage.builder()
-                    .aggregateType("WALLET")
-                    .aggregateId(transferId.toString())
-                    .eventType(eventType)
-                    .payload(Json.of(jsonPayload))
-                    .createdAt(createdAt)
-                    .build();
-
-            return outboxRepository.save(outbox).then();
-        } catch (JacksonException e) {
-            log.error("Failed to serialize outbox payload for transfer ID: {}", transferId, e);
-            return Mono.error(e);
-        }
     }
 
     private void validate(TransferEventPayload payload) {

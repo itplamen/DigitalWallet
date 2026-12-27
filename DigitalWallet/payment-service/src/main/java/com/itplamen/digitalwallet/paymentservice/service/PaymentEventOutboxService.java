@@ -1,6 +1,5 @@
 package com.itplamen.digitalwallet.paymentservice.service;
 
-import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.paymentservice.entity.Payment;
 import com.itplamen.digitalwallet.paymentservice.event.DepositCompletedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.DepositConfirmedEvent;
@@ -9,22 +8,16 @@ import com.itplamen.digitalwallet.paymentservice.event.PayoutFailedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.PayoutSucceededEvent;
 import com.itplamen.digitalwallet.paymentservice.event.WithdrawalCompletedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.WithdrawalFailedEvent;
-import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
-import io.r2dbc.postgresql.codec.Json;
+import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-
-import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
 public class PaymentEventOutboxService {
 
-    private final ObjectMapper objectMapper;
-    private final OutboxMessageRepository outboxMessageRepository;
+    private final OutboxMessageWriter outboxMessageWriter;
 
     public Mono<Void> saveWithdrawalRequested(Payment payment) {
         return save(payment, "WithdrawalRequested", payment);
@@ -70,18 +63,6 @@ public class PaymentEventOutboxService {
     }
 
     private Mono<Void> save(Payment payment, String eventType, Object event) {
-        try {
-            OutboxMessage message = OutboxMessage.builder()
-                    .aggregateType("Payment")
-                    .aggregateId(payment.getId().toString())
-                    .eventType(eventType)
-                    .payload(Json.of(objectMapper.writeValueAsString(event)))
-                    .createdAt(Instant.now())
-                    .build();
-
-            return outboxMessageRepository.save(message).then();
-        } catch (JacksonException error) {
-            return Mono.error(new IllegalStateException("Failed to serialize " + eventType + " event for payment " + payment.getId(), error));
-        }
+        return outboxMessageWriter.save("Payment", payment.getId(), eventType, event);
     }
 }

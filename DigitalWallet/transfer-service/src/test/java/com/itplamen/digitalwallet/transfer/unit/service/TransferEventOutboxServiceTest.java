@@ -1,12 +1,13 @@
 package com.itplamen.digitalwallet.transfer.unit.service;
 
-import com.itplamen.digitalwallet.transfer.service.TransferEventOutboxService;
 import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
+import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
+import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
 import com.itplamen.digitalwallet.transfer.mapper.JsonPayloadConverter;
 import com.itplamen.digitalwallet.transfer.mapper.TransferOutboxMapperImpl;
-import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
-import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.transfer.service.TransferEventOutboxService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,18 +38,15 @@ class TransferEventOutboxServiceTest {
     private OutboxMessageRepository outboxMessageRepository;
 
     private TransferEventOutboxService transferEventOutboxService;
+    private Transfer transfer;
 
     @BeforeEach
     void setUp() {
         transferEventOutboxService = new TransferEventOutboxService(
-                objectMapper,
                 outboxMessageRepository,
+                new OutboxMessageWriter(objectMapper, outboxMessageRepository),
                 new TransferOutboxMapperImpl(new JsonPayloadConverter(objectMapper)));
-    }
-
-    @Test
-    void saveInitiatedStoresTransferRequestedEventForTheTransfer() {
-        Transfer transfer = Transfer.builder()
+        transfer = Transfer.builder()
                 .id(UUID.randomUUID())
                 .sourceAccountId(UUID.randomUUID())
                 .targetAccountId(UUID.randomUUID())
@@ -59,12 +57,13 @@ class TransferEventOutboxServiceTest {
                 .build();
         when(outboxMessageRepository.save(any(OutboxMessage.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+    }
 
+    @Test
+    void saveInitiatedStoresTransferRequestedEventForTheTransfer() {
         StepVerifier.create(transferEventOutboxService.saveInitiated(transfer)).verifyComplete();
 
-        ArgumentCaptor<OutboxMessage> captor = ArgumentCaptor.forClass(OutboxMessage.class);
-        verify(outboxMessageRepository).save(captor.capture());
-        OutboxMessage message = captor.getValue();
+        OutboxMessage message = savedMessage();
         assertThat(message.getAggregateType()).isEqualTo("Transfer");
         assertThat(message.getAggregateId()).isEqualTo(transfer.getId().toString());
         assertThat(message.getEventType()).isEqualTo("TransferRequested");
@@ -78,5 +77,40 @@ class TransferEventOutboxServiceTest {
         assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("12.5");
         assertThat(payload.get("currency").asString()).isEqualTo("EUR");
         assertThat(payload.get("status").asString()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void saveCompletedStoresTransferCompletedEvent() {
+        StepVerifier.create(transferEventOutboxService.saveCompleted(transfer)).verifyComplete();
+
+        OutboxMessage message = savedMessage();
+        assertThat(message.getAggregateType()).isEqualTo("Transfer");
+        assertThat(message.getAggregateId()).isEqualTo(transfer.getId().toString());
+        assertThat(message.getEventType()).isEqualTo("TransferCompleted");
+        JsonNode payload = objectMapper.readTree(message.getPayload().asString());
+        assertThat(payload.get("transferId").asString()).isEqualTo(transfer.getId().toString());
+        assertThat(payload.get("sourceAccountId").asString()).isEqualTo(transfer.getSourceAccountId().toString());
+        assertThat(payload.get("targetAccountId").asString()).isEqualTo(transfer.getTargetAccountId().toString());
+        assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("12.5");
+        assertThat(payload.get("currency").asString()).isEqualTo("EUR");
+    }
+
+    @Test
+    void saveFailedStoresTransferFailedEventWithReason() {
+        StepVerifier.create(transferEventOutboxService.saveFailed(transfer, "INSUFFICIENT_FUNDS")).verifyComplete();
+
+        OutboxMessage message = savedMessage();
+        assertThat(message.getAggregateType()).isEqualTo("Transfer");
+        assertThat(message.getAggregateId()).isEqualTo(transfer.getId().toString());
+        assertThat(message.getEventType()).isEqualTo("TransferFailed");
+        JsonNode payload = objectMapper.readTree(message.getPayload().asString());
+        assertThat(payload.get("transferId").asString()).isEqualTo(transfer.getId().toString());
+        assertThat(payload.get("reason").asString()).isEqualTo("INSUFFICIENT_FUNDS");
+    }
+
+    private OutboxMessage savedMessage() {
+        ArgumentCaptor<OutboxMessage> captor = ArgumentCaptor.forClass(OutboxMessage.class);
+        verify(outboxMessageRepository).save(captor.capture());
+        return captor.getValue();
     }
 }
