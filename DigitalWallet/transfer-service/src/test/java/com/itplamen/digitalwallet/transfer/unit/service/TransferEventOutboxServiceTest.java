@@ -1,10 +1,10 @@
 package com.itplamen.digitalwallet.transfer.unit.service;
 
 import com.itplamen.digitalwallet.transfer.service.TransferEventOutboxService;
-import com.itplamen.digitalwallet.transfer.entity.OutboxMessage;
+import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
-import com.itplamen.digitalwallet.transfer.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -1,13 +1,13 @@
 package com.itplamen.digitalwallet.account.service;
 
-import com.itplamen.digitalwallet.account.entity.OutboxMessage;
+import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.account.entity.Account;
 import com.itplamen.digitalwallet.account.event.AccountsRejectedEvent;
 import com.itplamen.digitalwallet.account.event.DepositRequestedEvent;
 import com.itplamen.digitalwallet.account.event.PaymentAccountRejectedEvent;
 import com.itplamen.digitalwallet.account.event.TransferRequestedEvent;
 import com.itplamen.digitalwallet.account.event.WithdrawalRequestedEvent;
-import com.itplamen.digitalwallet.account.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

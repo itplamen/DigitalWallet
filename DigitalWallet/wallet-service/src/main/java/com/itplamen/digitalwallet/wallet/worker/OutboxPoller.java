@@ -1,7 +1,7 @@
 package com.itplamen.digitalwallet.wallet.worker;
 
 import com.itplamen.digitalwallet.wallet.producer.WalletEventProducer;
-import com.itplamen.digitalwallet.wallet.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;

@@ -1,12 +1,12 @@
 package com.itplamen.digitalwallet.wallet.service;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.itplamen.digitalwallet.wallet.entity.OutboxMessage;
+import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.repository.InboxMessageRepository;
-import com.itplamen.digitalwallet.wallet.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import io.r2dbc.postgresql.codec.Json;

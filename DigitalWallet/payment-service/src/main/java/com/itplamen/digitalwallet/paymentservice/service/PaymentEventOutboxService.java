@@ -1,6 +1,6 @@
 package com.itplamen.digitalwallet.paymentservice.service;
 
-import com.itplamen.digitalwallet.paymentservice.entity.OutboxMessage;
+import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.paymentservice.entity.Payment;
 import com.itplamen.digitalwallet.paymentservice.event.DepositCompletedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.DepositConfirmedEvent;
@@ -9,7 +9,7 @@ import com.itplamen.digitalwallet.paymentservice.event.PayoutFailedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.PayoutSucceededEvent;
 import com.itplamen.digitalwallet.paymentservice.event.WithdrawalCompletedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.WithdrawalFailedEvent;
-import com.itplamen.digitalwallet.paymentservice.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

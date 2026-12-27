@@ -1,8 +1,8 @@
 package com.itplamen.digitalwallet.transfer.service;
 
-import com.itplamen.digitalwallet.transfer.entity.OutboxMessage;
+import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
-import com.itplamen.digitalwallet.transfer.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

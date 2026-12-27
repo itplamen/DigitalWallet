@@ -1,17 +1,15 @@
-package com.itplamen.digitalwallet.wallet.repository;
+package com.itplamen.digitalwallet.platform.outbox.repository;
 
-import com.itplamen.digitalwallet.wallet.entity.OutboxMessage;
+import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
-import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Collection;
 import java.util.UUID;
 
-@Repository
 public interface OutboxMessageRepository extends ReactiveCrudRepository<OutboxMessage, UUID> {
 
     @Query("SELECT * FROM outbox_messages WHERE published_at IS NULL ORDER BY created_at ASC LIMIT :limit")
