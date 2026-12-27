@@ -3,6 +3,8 @@ package com.itplamen.digitalwallet.transfer.unit.service;
 import com.itplamen.digitalwallet.transfer.service.TransferEventOutboxService;
 import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
+import com.itplamen.digitalwallet.transfer.mapper.JsonPayloadConverter;
+import com.itplamen.digitalwallet.transfer.mapper.TransferOutboxMapperImpl;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
 import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +40,10 @@ class TransferEventOutboxServiceTest {
 
     @BeforeEach
     void setUp() {
-        transferEventOutboxService = new TransferEventOutboxService(objectMapper, outboxMessageRepository);
+        transferEventOutboxService = new TransferEventOutboxService(
+                objectMapper,
+                outboxMessageRepository,
+                new TransferOutboxMapperImpl(new JsonPayloadConverter(objectMapper)));
     }
 
     @Test

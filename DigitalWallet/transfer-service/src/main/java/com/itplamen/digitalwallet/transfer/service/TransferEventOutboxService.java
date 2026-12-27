@@ -2,6 +2,8 @@ package com.itplamen.digitalwallet.transfer.service;
 
 import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
+import com.itplamen.digitalwallet.transfer.event.TransferEventType;
+import com.itplamen.digitalwallet.transfer.mapper.TransferOutboxMapper;
 import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
@@ -19,14 +21,15 @@ public class TransferEventOutboxService {
 
     private final ObjectMapper objectMapper;
     private final OutboxMessageRepository outboxMessageRepository;
+    private final TransferOutboxMapper transferOutboxMapper;
 
     public Mono<Void> saveInitiated(Transfer transfer) {
-        OutboxMessage outboxMessage = buildInitiatedEvent(transfer);
+        OutboxMessage outboxMessage = transferOutboxMapper.toTransferRequestedMessage(transfer);
         return outboxMessageRepository.save(outboxMessage).then();
     }
 
     public Mono<Void> saveCompleted(Transfer transfer) {
-        return saveTransferEvent(transfer, "TransferCompleted");
+        return saveTransferEvent(transfer, TransferEventType.TRANSFER_COMPLETED);
     }
 
     public Mono<Void> saveFailed(Transfer transfer, String reason) {
@@ -41,18 +44,18 @@ public class TransferEventOutboxService {
             OutboxMessage outboxMessage = OutboxMessage.builder()
                     .aggregateType("Transfer")
                     .aggregateId(transfer.getId().toString())
-                    .eventType("TransferFailed")
+                    .eventType(TransferEventType.TRANSFER_FAILED.getEventType())
                     .payload(Json.of(payload))
                     .createdAt(Instant.now())
                     .build();
             return outboxMessageRepository.save(outboxMessage).then();
         } catch (JacksonException error) {
             return Mono.error(new IllegalStateException(
-                    "Failed to serialize TransferFailed event for transfer " + transfer.getId(), error));
+                    "Failed to serialize " + TransferEventType.TRANSFER_FAILED.getEventType() + " event for transfer " + transfer.getId(), error));
         }
     }
 
-    private Mono<Void> saveTransferEvent(Transfer transfer, String eventType) {
+    private Mono<Void> saveTransferEvent(Transfer transfer, TransferEventType eventType) {
         try {
             String payload = objectMapper.writeValueAsString(new TransferCompletedEvent(
                     transfer.getId(),
@@ -63,32 +66,17 @@ public class TransferEventOutboxService {
             OutboxMessage outboxMessage = OutboxMessage.builder()
                     .aggregateType("Transfer")
                     .aggregateId(transfer.getId().toString())
-                    .eventType(eventType)
+                    .eventType(eventType.getEventType())
                     .payload(Json.of(payload))
                     .createdAt(Instant.now())
                     .build();
 
             return outboxMessageRepository.save(outboxMessage).then();
         } catch (JacksonException error) {
-            return Mono.error(new IllegalStateException("Failed to serialize " + eventType + " event for transfer " + transfer.getId(), error));
+            return Mono.error(new IllegalStateException("Failed to serialize " + eventType.getEventType() + " event for transfer " + transfer.getId(), error));
         }
     }
 
-    private OutboxMessage buildInitiatedEvent(Transfer transfer) {
-        try {
-            String payload = objectMapper.writeValueAsString(transfer);
-
-            return OutboxMessage.builder()
-                    .aggregateType("Transfer")
-                    .aggregateId(String.valueOf(transfer.getId()))
-                    .eventType("TransferRequested")
-                    .payload(Json.of(payload))
-                    .createdAt(Instant.now())
-                    .build();
-        } catch (JacksonException e) {
-            throw new IllegalStateException("Failed to serialize transfer to outbox payload", e);
-        }
-    }
 
     public record TransferCompletedEvent(
             UUID transferId,
