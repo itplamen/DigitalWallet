@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.paymentservice.exception;
 
+import com.itplamen.digitalwallet.platform.idempotency.exception.IdempotencyConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
