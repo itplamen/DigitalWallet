@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -78,7 +79,7 @@ class TransferServiceInitiationTest {
             transfer.setId(transferId);
             return Mono.just(transfer);
         });
-        lenient().when(transferAuditService.recordInitiated(any(Transfer.class))).thenReturn(Mono.empty());
+        lenient().when(transferAuditService.recordStatusTransition(any(), any(), any(), any(), any())).thenReturn(Mono.empty());
         lenient().when(transferEventOutboxService.saveInitiated(any(Transfer.class))).thenReturn(Mono.empty());
     }
 
@@ -111,7 +112,8 @@ class TransferServiceInitiationTest {
 
         InOrder inOrder = inOrder(transferRepository, transferAuditService, transferEventOutboxService);
         inOrder.verify(transferRepository).save(any(Transfer.class));
-        inOrder.verify(transferAuditService).recordInitiated(argThatHasId());
+        inOrder.verify(transferAuditService).recordStatusTransition(
+                eq(transferId), isNull(), eq(TransferStatus.PENDING), eq("Transfer initiated"), any());
         inOrder.verify(transferEventOutboxService).saveInitiated(argThatHasId());
     }
 
@@ -133,7 +135,7 @@ class TransferServiceInitiationTest {
 
     @Test
     void propagatesFailureWhenAuditLogCannotBeRecorded() {
-        when(transferAuditService.recordInitiated(any(Transfer.class)))
+        when(transferAuditService.recordStatusTransition(any(), any(), any(), any(), any()))
                 .thenReturn(Mono.error(new IllegalStateException("audit failed")));
 
         StepVerifier.create(transferService.initiateTransfer(IDEMPOTENCY_KEY, request(BigDecimal.TEN, "EUR")))

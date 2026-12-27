@@ -160,7 +160,12 @@ public class TransferService {
 
         return transferRepository.save(newTransfer)
                 .flatMap(savedTransfer -> {
-                    return transferAuditService.recordInitiated(savedTransfer)
+                    return transferAuditService.recordStatusTransition(
+                                    savedTransfer.getId(),
+                                    null,
+                                    TransferStatus.PENDING,
+                                    "Transfer initiated",
+                                    savedTransfer.getCreatedAt())
                             .then(transferEventOutboxService.saveInitiated(savedTransfer))
                             .thenReturn(savedTransfer);
                 })

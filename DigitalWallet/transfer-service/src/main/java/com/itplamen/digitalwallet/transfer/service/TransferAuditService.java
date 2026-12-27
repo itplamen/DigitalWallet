@@ -1,7 +1,6 @@
 package com.itplamen.digitalwallet.transfer.service;
 
 import com.itplamen.digitalwallet.transfer.entity.AuditLog;
-import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
 import com.itplamen.digitalwallet.transfer.repository.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,10 +15,6 @@ import java.util.UUID;
 public class TransferAuditService {
 
     private final AuditLogRepository auditLogRepository;
-
-    public Mono<Void> recordInitiated(Transfer transfer) {
-        return recordStatusTransition(transfer.getId(), null, TransferStatus.PENDING, "Transfer initiated", Instant.now());
-    }
 
     public Mono<Void> recordStatusTransition(
             UUID transferId,

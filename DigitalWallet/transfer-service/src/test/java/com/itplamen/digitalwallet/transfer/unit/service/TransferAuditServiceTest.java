@@ -2,7 +2,6 @@ package com.itplamen.digitalwallet.transfer.unit.service;
 
 import com.itplamen.digitalwallet.transfer.service.TransferAuditService;
 import com.itplamen.digitalwallet.transfer.entity.AuditLog;
-import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
 import com.itplamen.digitalwallet.transfer.repository.AuditLogRepository;
 import org.junit.jupiter.api.Test;
@@ -32,21 +31,21 @@ class TransferAuditServiceTest {
     private TransferAuditService transferAuditService;
 
     @Test
-    void recordInitiatedStoresTransitionFromNothingToPending() {
+    void recordStatusTransitionStoresAuditLogWithGivenValues() {
         UUID transferId = UUID.randomUUID();
-        Transfer transfer = Transfer.builder().id(transferId).status(TransferStatus.PENDING).build();
         when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        Instant before = Instant.now();
+        Instant createdAt = Instant.now();
 
-        StepVerifier.create(transferAuditService.recordInitiated(transfer)).verifyComplete();
+        StepVerifier.create(transferAuditService.recordStatusTransition(
+                transferId, TransferStatus.PENDING, TransferStatus.COMPLETED, "WalletTransferSettled", createdAt)).verifyComplete();
 
         ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
         verify(auditLogRepository).save(captor.capture());
         AuditLog auditLog = captor.getValue();
         assertThat(auditLog.getTransferId()).isEqualTo(transferId);
-        assertThat(auditLog.getFromStatus()).isNull();
-        assertThat(auditLog.getToStatus()).isEqualTo(TransferStatus.PENDING);
-        assertThat(auditLog.getReason()).isEqualTo("Transfer initiated");
-        assertThat(auditLog.getCreatedAt()).isBetween(before, Instant.now());
+        assertThat(auditLog.getFromStatus()).isEqualTo(TransferStatus.PENDING);
+        assertThat(auditLog.getToStatus()).isEqualTo(TransferStatus.COMPLETED);
+        assertThat(auditLog.getReason()).isEqualTo("WalletTransferSettled");
+        assertThat(auditLog.getCreatedAt()).isEqualTo(createdAt);
     }
 }
