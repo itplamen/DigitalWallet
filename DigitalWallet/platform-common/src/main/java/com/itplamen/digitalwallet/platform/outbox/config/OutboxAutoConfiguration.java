@@ -7,6 +7,7 @@ import com.itplamen.digitalwallet.platform.outbox.worker.OutboxPoller;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.kafka.core.KafkaTemplate;
 
@@ -15,11 +16,13 @@ import org.springframework.kafka.core.KafkaTemplate;
 public class OutboxAutoConfiguration {
 
     @Bean
+    @ConditionalOnProperty("outbox.topic")
     KafkaEventProducer kafkaEventProducer(KafkaTemplate<String, String> kafkaTemplate) {
         return new KafkaEventProducer(kafkaTemplate);
     }
 
     @Bean
+    @ConditionalOnProperty("outbox.topic")
     OutboxPoller outboxPoller(
             OutboxMessageRepository outboxMessageRepository,
             KafkaEventProducer kafkaEventProducer,

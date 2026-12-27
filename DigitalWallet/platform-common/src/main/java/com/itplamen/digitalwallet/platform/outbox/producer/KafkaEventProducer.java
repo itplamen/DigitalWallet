@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.platform.outbox.producer;
 
+import com.itplamen.digitalwallet.platform.messaging.header.EventHeaders;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -18,8 +19,8 @@ public class KafkaEventProducer {
 
     public Mono<SendResult<String, String>> publish(String topic, String key, String payload, String eventType, String eventId) {
         ProducerRecord<String, String> record = new ProducerRecord<>(topic, key, payload);
-        record.headers().add(new RecordHeader("eventType", eventType.getBytes(StandardCharsets.UTF_8)));
-        record.headers().add(new RecordHeader("eventId", eventId.getBytes(StandardCharsets.UTF_8)));
+        record.headers().add(new RecordHeader(EventHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8)));
+        record.headers().add(new RecordHeader(EventHeaders.EVENT_ID, eventId.getBytes(StandardCharsets.UTF_8)));
 
         return Mono.fromFuture(kafkaTemplate.send(record))
                 .doOnSuccess(result -> log.debug("Published {} to topic {} with key {}", eventType, topic, key))
