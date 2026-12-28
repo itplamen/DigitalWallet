@@ -3,6 +3,8 @@ package com.itplamen.digitalwallet.account.integration;
 import com.itplamen.digitalwallet.account.TestcontainersConfiguration;
 import com.itplamen.digitalwallet.account.entity.Account;
 import com.itplamen.digitalwallet.account.entity.AccountStatus;
+import com.itplamen.digitalwallet.account.event.AccountAggregateType;
+import com.itplamen.digitalwallet.account.event.AccountEventType;
 import com.itplamen.digitalwallet.account.repository.AccountRepository;
 import com.itplamen.digitalwallet.platform.inbox.entity.InboxMessage;
 import com.itplamen.digitalwallet.platform.inbox.repository.InboxMessageRepository;
@@ -49,6 +51,7 @@ class TransferRequestedIntegrationTest {
 
     private static final String TRANSFER_EVENTS_TOPIC = "transfer-events";
     private static final String ACCOUNT_EVENTS_TOPIC = "account-events";
+    private static final String TRANSFER_REQUESTED = "TransferRequested";
     private static final String INBOX_CONSUMER = "account-transfer-validator";
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
@@ -110,8 +113,8 @@ class TransferRequestedIntegrationTest {
 
         publishTransferRequested(transfer);
 
-        OutboxMessage message = awaitOutboxMessage(transfer.transferId(), "AccountsValidated");
-        assertThat(message.getAggregateType()).isEqualTo("Transfer");
+        OutboxMessage message = awaitOutboxMessage(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED);
+        assertThat(message.getAggregateType()).isEqualTo(AccountAggregateType.TRANSFER.getAggregateType());
         assertThat(message.getAggregateId()).isEqualTo(transfer.transferId().toString());
         assertThat(message.getCreatedAt()).isNotNull();
         JsonNode payload = objectMapper.readTree(message.getPayload().asString());
@@ -120,7 +123,7 @@ class TransferRequestedIntegrationTest {
         assertThat(payload.get("targetAccountId").asString()).isEqualTo(transfer.target().getId().toString());
         assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("25.50");
         assertThat(payload.get("currency").asString()).isEqualTo("EUR");
-        assertThat(outboxMessagesFor(transfer.transferId(), "AccountsRejected")).isEmpty();
+        assertThat(outboxMessagesFor(transfer.transferId(), AccountEventType.ACCOUNTS_REJECTED)).isEmpty();
     }
 
     @Test
@@ -129,10 +132,10 @@ class TransferRequestedIntegrationTest {
 
         publishTransferRequested(transfer);
 
-        OutboxMessage message = awaitOutboxMessage(transfer.transferId(), "AccountsValidated");
+        OutboxMessage message = awaitOutboxMessage(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED);
         await().atMost(TIMEOUT).untilAsserted(() ->
-                assertThat(outboxMessagesFor(transfer.transferId(), "AccountsValidated").getFirst().getPublishedAt()).isNotNull());
-        ConsumerRecord<String, String> published = awaitPublished(transfer.transferId(), "AccountsValidated");
+                assertThat(outboxMessagesFor(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED).getFirst().getPublishedAt()).isNotNull());
+        ConsumerRecord<String, String> published = awaitPublished(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED);
         assertThat(headerValue(published, EventHeaders.EVENT_ID)).isEqualTo(message.getId().toString());
         JsonNode payload = objectMapper.readTree(published.value());
         assertThat(payload.get("id").asString()).isEqualTo(transfer.transferId().toString());
@@ -146,12 +149,12 @@ class TransferRequestedIntegrationTest {
     void processesRedeliveredTransferRequestedOnlyOnce() {
         Transfer transfer = newTransfer(eligibleAccount(), eligibleAccount());
         publishTransferRequested(transfer);
-        awaitOutboxMessage(transfer.transferId(), "AccountsValidated");
+        awaitOutboxMessage(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED);
 
         publishTransferRequested(transfer);
 
         await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            assertThat(outboxMessagesFor(transfer.transferId(), "AccountsValidated")).hasSize(1);
+            assertThat(outboxMessagesFor(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED)).hasSize(1);
             assertThat(inboxMessagesFor(transfer.eventId())).hasSize(1);
         });
     }
@@ -188,7 +191,7 @@ class TransferRequestedIntegrationTest {
 
         ProducerRecord<String, String> record = new ProducerRecord<>(
                 TRANSFER_EVENTS_TOPIC, transfer.transferId().toString(), objectMapper.writeValueAsString(payload));
-        record.headers().add(EventHeaders.EVENT_TYPE, "TransferRequested".getBytes(StandardCharsets.UTF_8));
+        record.headers().add(EventHeaders.EVENT_TYPE, TRANSFER_REQUESTED.getBytes(StandardCharsets.UTF_8));
         record.headers().add(EventHeaders.EVENT_ID, transfer.eventId().toString().getBytes(StandardCharsets.UTF_8));
         kafkaTemplate.send(record).join();
     }
@@ -205,20 +208,20 @@ class TransferRequestedIntegrationTest {
                 .block();
     }
 
-    private OutboxMessage awaitOutboxMessage(UUID transferId, String eventType) {
+    private OutboxMessage awaitOutboxMessage(UUID transferId, AccountEventType eventType) {
         await().atMost(TIMEOUT).until(() -> !outboxMessagesFor(transferId, eventType).isEmpty());
         return outboxMessagesFor(transferId, eventType).getFirst();
     }
 
-    private List<OutboxMessage> outboxMessagesFor(UUID transferId, String eventType) {
+    private List<OutboxMessage> outboxMessagesFor(UUID transferId, AccountEventType eventType) {
         return outboxMessageRepository.findAll()
                 .filter(message -> message.getAggregateId().equals(transferId.toString())
-                        && message.getEventType().equals(eventType))
+                        && message.getEventType().equals(eventType.getEventType()))
                 .collectList()
                 .block();
     }
 
-    private ConsumerRecord<String, String> awaitPublished(UUID transferId, String eventType) {
+    private ConsumerRecord<String, String> awaitPublished(UUID transferId, AccountEventType eventType) {
         await().atMost(TIMEOUT).until(() -> {
             accountEventsConsumer.poll(Duration.ofMillis(500)).forEach(publishedRecords::add);
             return findPublished(transferId, eventType) != null;
@@ -226,10 +229,10 @@ class TransferRequestedIntegrationTest {
         return findPublished(transferId, eventType);
     }
 
-    private ConsumerRecord<String, String> findPublished(UUID transferId, String eventType) {
+    private ConsumerRecord<String, String> findPublished(UUID transferId, AccountEventType eventType) {
         return publishedRecords.stream()
                 .filter(record -> transferId.toString().equals(record.key()))
-                .filter(record -> eventType.equals(headerValue(record, EventHeaders.EVENT_TYPE)))
+                .filter(record -> eventType.getEventType().equals(headerValue(record, EventHeaders.EVENT_TYPE)))
                 .findFirst()
                 .orElse(null);
     }

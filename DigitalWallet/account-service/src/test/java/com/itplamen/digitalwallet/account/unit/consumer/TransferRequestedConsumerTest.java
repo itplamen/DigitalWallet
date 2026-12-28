@@ -26,6 +26,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class TransferRequestedConsumerTest {
 
+    private static final String TRANSFER_REQUESTED = "TransferRequested";
+    private static final String TRANSFER_COMPLETED = "TransferCompleted";
+
     @Mock
     private TransferRequestConsumerService transferRequestConsumerService;
 
@@ -51,22 +54,22 @@ class TransferRequestedConsumerTest {
         TransferRequestedEvent expected = new TransferRequestedEvent(transferId, sourceId, targetId, new BigDecimal("25.50"), "EUR");
         when(transferRequestConsumerService.handle(eventId, expected)).thenReturn(Mono.empty());
 
-        StepVerifier.create(consumer.consume(record("TransferRequested", payload))).verifyComplete();
+        StepVerifier.create(consumer.consume(record(TRANSFER_REQUESTED, payload))).verifyComplete();
 
         verify(transferRequestConsumerService).handle(eventId, expected);
     }
 
     @Test
     void ignoresOtherTransferEvents() {
-        StepVerifier.create(consumer.consume(record("TransferCompleted", "{}"))).verifyComplete();
+        StepVerifier.create(consumer.consume(record(TRANSFER_COMPLETED, "{}"))).verifyComplete();
 
         verify(transferRequestConsumerService, never()).handle(any(), any());
     }
 
     @Test
     void failsWhenPayloadHasNoTransferId() {
-        StepVerifier.create(consumer.consume(record("TransferRequested", "{\"currency\":\"EUR\"}")))
-                .expectErrorMessage("TransferRequested payload has no ID")
+        StepVerifier.create(consumer.consume(record(TRANSFER_REQUESTED, "{\"currency\":\"EUR\"}")))
+                .expectErrorMessage(TRANSFER_REQUESTED + " payload has no ID")
                 .verify();
 
         verify(transferRequestConsumerService, never()).handle(any(), any());
@@ -74,8 +77,8 @@ class TransferRequestedConsumerTest {
 
     @Test
     void failsOnBlankPayload() {
-        StepVerifier.create(consumer.consume(record("TransferRequested", " ")))
-                .expectErrorMessage("Empty TransferRequested payload")
+        StepVerifier.create(consumer.consume(record(TRANSFER_REQUESTED, " ")))
+                .expectErrorMessage("Empty " + TRANSFER_REQUESTED + " payload")
                 .verify();
     }
 

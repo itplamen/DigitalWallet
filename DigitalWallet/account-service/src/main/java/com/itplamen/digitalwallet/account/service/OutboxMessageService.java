@@ -1,6 +1,8 @@
 package com.itplamen.digitalwallet.account.service;
 
 import com.itplamen.digitalwallet.account.entity.Account;
+import com.itplamen.digitalwallet.account.event.AccountAggregateType;
+import com.itplamen.digitalwallet.account.event.AccountEventType;
 import com.itplamen.digitalwallet.account.event.AccountsRejectedEvent;
 import com.itplamen.digitalwallet.account.event.DepositRequestedEvent;
 import com.itplamen.digitalwallet.account.event.PaymentAccountRejectedEvent;
@@ -21,17 +23,17 @@ public class OutboxMessageService {
     private final OutboxMessageWriter outboxMessageWriter;
 
     public Mono<Void> saveAccountsValidated(TransferRequestedEvent event) {
-        return saveEvent(event.id(), "AccountsValidated", event);
+        return saveEvent(event.id(), AccountEventType.ACCOUNTS_VALIDATED, event);
     }
 
     public Mono<Void> saveAccountsRejected(AccountsRejectedEvent event) {
-        return saveEvent(event.transferId(), "AccountsRejected", event);
+        return saveEvent(event.transferId(), AccountEventType.ACCOUNTS_REJECTED, event);
     }
 
     public Mono<Void> saveWithdrawalAccountValidated(WithdrawalRequestedEvent event) {
         return saveEvent(
                 event.id(),
-                "WithdrawalAccountValidated",
+                AccountEventType.WITHDRAWAL_ACCOUNT_VALIDATED,
                 new PaymentAccountValidatedEvent(
                         event.accountId(), event.amount(), event.currency(), event.id()));
     }
@@ -39,30 +41,32 @@ public class OutboxMessageService {
     public Mono<Void> saveDepositAccountValidated(DepositRequestedEvent event) {
         return saveEvent(
                 event.id(),
-                "DepositAccountValidated",
+                AccountEventType.DEPOSIT_ACCOUNT_VALIDATED,
                 new PaymentAccountValidatedEvent(
                         event.accountId(), event.amount(), event.currency(), event.id()),
-                "Payment");
+                AccountAggregateType.PAYMENT);
     }
 
     public Mono<Void> savePaymentAccountRejected(PaymentAccountRejectedEvent event) {
-        return saveEvent(event.paymentId(), "PaymentAccountRejected", event, "Payment");
+        return saveEvent(event.paymentId(), AccountEventType.PAYMENT_ACCOUNT_REJECTED, event, AccountAggregateType.PAYMENT);
     }
 
     public Mono<Void> saveAccountCreated(Account account) {
         return saveEvent(
                 account.getId(),
-                "AccountCreated",
+                AccountEventType.ACCOUNT_CREATED,
                 new AccountCreatedEvent(account.getId(), account.getEmail(), account.getCustomerName()),
-                "Account");
+                AccountAggregateType.ACCOUNT);
     }
 
-    private Mono<Void> saveEvent(UUID transferId, String eventType, Object payload) {
-        return saveEvent(transferId, eventType, payload, "Transfer");
+    private Mono<Void> saveEvent(UUID transferId, AccountEventType eventType, Object payload) {
+        return saveEvent(transferId, eventType, payload, AccountAggregateType.TRANSFER);
     }
 
-    private Mono<Void> saveEvent(UUID aggregateId, String eventType, Object payload, String aggregateType) {
-        return outboxMessageWriter.save(aggregateType, aggregateId, eventType, payload);
+    private Mono<Void> saveEvent(
+            UUID aggregateId, AccountEventType eventType, Object payload, AccountAggregateType aggregateType) {
+        return outboxMessageWriter.save(
+                aggregateType.getAggregateType(), aggregateId, eventType.getEventType(), payload);
     }
 
     public record AccountCreatedEvent(UUID accountId, String email, String name) { }
