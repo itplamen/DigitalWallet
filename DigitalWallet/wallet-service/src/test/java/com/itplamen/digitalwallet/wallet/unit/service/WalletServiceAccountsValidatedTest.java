@@ -4,15 +4,15 @@ import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
+import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletBalanceEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletDomainEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletTransferOutcomeEvent;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import com.itplamen.digitalwallet.wallet.service.WalletEventStore;
 import com.itplamen.digitalwallet.wallet.service.WalletOutboxService;
 import com.itplamen.digitalwallet.wallet.service.WalletService;
-import com.itplamen.digitalwallet.wallet.service.WalletService.TransferEventPayload;
-import com.itplamen.digitalwallet.wallet.service.WalletService.WalletBalanceEvent;
-import com.itplamen.digitalwallet.wallet.service.WalletService.WalletDomainEvent;
-import com.itplamen.digitalwallet.wallet.service.WalletService.WalletTransferOutcome;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,13 +25,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
-import java.util.function.Supplier;
-import java.util.stream.Stream;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -41,6 +34,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 @ExtendWith(MockitoExtension.class)
 class WalletServiceAccountsValidatedTest {
@@ -111,7 +110,7 @@ class WalletServiceAccountsValidatedTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidPayloads")
-    void rejectsInvalidPayloadBeforeTouchingTheInbox(String caseName, TransferEventPayload payload) {
+    void rejectsInvalidPayloadBeforeTouchingTheInbox(String caseName, AccountsValidatedEvent payload) {
         StepVerifier.create(walletService.processAccountsValidated(EVENT_ID, payload))
                 .expectErrorSatisfies(error -> assertThat(error).isInstanceOf(IllegalArgumentException.class))
                 .verify();
@@ -129,7 +128,7 @@ class WalletServiceAccountsValidatedTest {
     @Test
     void recordsNotSettledWhenSourceAndTargetAccountsAreTheSame() {
         when(reservationRepository.findByPaymentId(transferId)).thenReturn(Mono.empty());
-        TransferEventPayload samePayload = new TransferEventPayload(
+        AccountsValidatedEvent samePayload = new AccountsValidatedEvent(
                 transferId, sourceAccountId, sourceAccountId, new BigDecimal("25.50"), "EUR");
 
         StepVerifier.create(walletService.processAccountsValidated(EVENT_ID, samePayload)).verifyComplete();
@@ -253,17 +252,17 @@ class WalletServiceAccountsValidatedTest {
         BigDecimal amount = new BigDecimal("10");
         return Stream.of(
                 Arguments.of("null payload", null),
-                Arguments.of("missing transfer id", new TransferEventPayload(null, source, target, amount, "EUR")),
-                Arguments.of("missing source account", new TransferEventPayload(id, null, target, amount, "EUR")),
-                Arguments.of("missing target account", new TransferEventPayload(id, source, null, amount, "EUR")),
-                Arguments.of("missing amount", new TransferEventPayload(id, source, target, null, "EUR")),
-                Arguments.of("zero amount", new TransferEventPayload(id, source, target, BigDecimal.ZERO, "EUR")),
-                Arguments.of("negative amount", new TransferEventPayload(id, source, target, new BigDecimal("-1"), "EUR")),
-                Arguments.of("missing currency", new TransferEventPayload(id, source, target, amount, null)),
-                Arguments.of("two-letter currency", new TransferEventPayload(id, source, target, amount, "EU")),
-                Arguments.of("four-letter currency", new TransferEventPayload(id, source, target, amount, "EURO")),
-                Arguments.of("currency with digits", new TransferEventPayload(id, source, target, amount, "E1R")),
-                Arguments.of("too many integer digits", new TransferEventPayload(id, source, target, new BigDecimal("123456789012"), "EUR")));
+                Arguments.of("missing transfer id", new AccountsValidatedEvent(null, source, target, amount, "EUR")),
+                Arguments.of("missing source account", new AccountsValidatedEvent(id, null, target, amount, "EUR")),
+                Arguments.of("missing target account", new AccountsValidatedEvent(id, source, null, amount, "EUR")),
+                Arguments.of("missing amount", new AccountsValidatedEvent(id, source, target, null, "EUR")),
+                Arguments.of("zero amount", new AccountsValidatedEvent(id, source, target, BigDecimal.ZERO, "EUR")),
+                Arguments.of("negative amount", new AccountsValidatedEvent(id, source, target, new BigDecimal("-1"), "EUR")),
+                Arguments.of("missing currency", new AccountsValidatedEvent(id, source, target, amount, null)),
+                Arguments.of("two-letter currency", new AccountsValidatedEvent(id, source, target, amount, "EU")),
+                Arguments.of("four-letter currency", new AccountsValidatedEvent(id, source, target, amount, "EURO")),
+                Arguments.of("currency with digits", new AccountsValidatedEvent(id, source, target, amount, "E1R")),
+                Arguments.of("too many integer digits", new AccountsValidatedEvent(id, source, target, new BigDecimal("123456789012"), "EUR")));
     }
 
     static Stream<Arguments> walletLookupFailures() {
@@ -289,8 +288,8 @@ class WalletServiceAccountsValidatedTest {
         java.util.List<Wallet> wallets(UUID sourceAccountId, UUID targetAccountId);
     }
 
-    private TransferEventPayload payload(String amount, String currency) {
-        return new TransferEventPayload(transferId, sourceAccountId, targetAccountId, new BigDecimal(amount), currency);
+    private AccountsValidatedEvent payload(String amount, String currency) {
+        return new AccountsValidatedEvent(transferId, sourceAccountId, targetAccountId, new BigDecimal(amount), currency);
     }
 
     private static Wallet wallet(UUID accountId, String balance, String currency) {
@@ -334,7 +333,7 @@ class WalletServiceAccountsValidatedTest {
     private void verifyNotSettled(String reason) {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(walletOutboxService).save(eq(transferId), eq("WalletTransferNotSettled"), payload.capture(), any(Instant.class));
-        assertThat(payload.getValue()).isEqualTo(new WalletTransferOutcome(transferId, "NOT_SETTLED", reason));
+        assertThat(payload.getValue()).isEqualTo(new WalletTransferOutcomeEvent(transferId, "NOT_SETTLED", reason));
         verify(walletOutboxService, never()).save(any(UUID.class), eq("WalletTransferSettled"), any(), any(Instant.class));
     }
 
@@ -364,6 +363,6 @@ class WalletServiceAccountsValidatedTest {
 
         ArgumentCaptor<Object> settled = ArgumentCaptor.forClass(Object.class);
         verify(walletOutboxService).save(eq(transferId), eq("WalletTransferSettled"), settled.capture(), any(Instant.class));
-        assertThat(settled.getValue()).isEqualTo(new WalletTransferOutcome(transferId, "COMPLETED", null));
+        assertThat(settled.getValue()).isEqualTo(new WalletTransferOutcomeEvent(transferId, "COMPLETED", null));
     }
 }

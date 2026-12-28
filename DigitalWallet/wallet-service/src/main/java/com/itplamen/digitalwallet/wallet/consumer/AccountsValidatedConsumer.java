@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.wallet.consumer;
 
 import com.itplamen.digitalwallet.platform.messaging.consumer.EventConsumer;
+import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
 import com.itplamen.digitalwallet.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -12,7 +13,7 @@ import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
-public class AccountsValidatedConsumer extends EventConsumer<WalletService.TransferEventPayload> {
+public class AccountsValidatedConsumer extends EventConsumer<AccountsValidatedEvent> {
 
     private static final String ACCOUNTS_VALIDATED = "AccountsValidated";
 
@@ -29,7 +30,7 @@ public class AccountsValidatedConsumer extends EventConsumer<WalletService.Trans
     }
 
     @Override
-    protected Mono<Void> handle(UUID eventId, WalletService.TransferEventPayload event) {
+    protected Mono<Void> handle(UUID eventId, AccountsValidatedEvent event) {
         return walletService.processAccountsValidated(eventId, event);
     }
 }

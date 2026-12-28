@@ -8,11 +8,11 @@ import com.itplamen.digitalwallet.wallet.TestcontainersConfiguration;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.entity.WalletEvent;
+import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletEventRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import com.itplamen.digitalwallet.wallet.service.WalletService;
-import com.itplamen.digitalwallet.wallet.service.WalletService.TransferEventPayload;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -92,8 +92,8 @@ abstract class AbstractWalletIntegrationTest {
                 .block();
     }
 
-    protected TransferEventPayload payload(UUID transferId, UUID sourceAccountId, UUID targetAccountId, String amount, String currency) {
-        return new TransferEventPayload(transferId, sourceAccountId, targetAccountId, new BigDecimal(amount), currency);
+    protected AccountsValidatedEvent payload(UUID transferId, UUID sourceAccountId, UUID targetAccountId, String amount, String currency) {
+        return new AccountsValidatedEvent(transferId, sourceAccountId, targetAccountId, new BigDecimal(amount), currency);
     }
 
     protected JsonNode json(String payload) {

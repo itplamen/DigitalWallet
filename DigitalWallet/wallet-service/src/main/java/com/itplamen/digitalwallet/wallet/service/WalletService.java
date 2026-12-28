@@ -1,10 +1,13 @@
 package com.itplamen.digitalwallet.wallet.service;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
+import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletBalanceEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletDomainEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletTransferOutcomeEvent;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +36,7 @@ public class WalletService {
     private final ReservationRepository reservationRepository;
     private final WalletOutboxService walletOutboxService;
 
-    public Mono<Void> processAccountsValidated(UUID eventId, TransferEventPayload payload) {
+    public Mono<Void> processAccountsValidated(UUID eventId, AccountsValidatedEvent payload) {
         return Mono.defer(() -> {
             validate(payload);
             return inboxMessageProcessor.process(eventId, ACCOUNTS_VALIDATED_CONSUMER, () ->
@@ -45,7 +48,7 @@ public class WalletService {
         });
     }
 
-    private Mono<Void> settleTransfer(TransferEventPayload payload) {
+    private Mono<Void> settleTransfer(AccountsValidatedEvent payload) {
         if (payload.sourceAccountId().equals(payload.targetAccountId())) {
             return recordNotSettled(payload.id(), "SOURCE_AND_TARGET_ACCOUNTS_MUST_DIFFER");
         }
@@ -86,7 +89,7 @@ public class WalletService {
         return role + "_WALLET_CURRENCY_MISMATCH";
     }
 
-    private Mono<Reservation> createReservation(UUID walletId, TransferEventPayload payload) {
+    private Mono<Reservation> createReservation(UUID walletId, AccountsValidatedEvent payload) {
         Instant now = Instant.now();
         Reservation reservation = Reservation.builder()
                 .id(UUID.randomUUID())
@@ -101,7 +104,7 @@ public class WalletService {
     }
 
     private Mono<Void> postTransfer(
-            TransferEventPayload payload,
+            AccountsValidatedEvent payload,
             Wallet sourceWallet,
             Wallet targetWallet) {
         if (sourceWallet.getBalance().compareTo(payload.amount()) < 0) {
@@ -156,17 +159,17 @@ public class WalletService {
 
     private Mono<Void> recordResult(UUID transferId, String status, String reason, String eventType) {
         Instant now = Instant.now();
-        return walletOutboxService.save(transferId, eventType, new WalletTransferOutcome(transferId, status, reason), now);
+        return walletOutboxService.save(transferId, eventType, new WalletTransferOutcomeEvent(transferId, status, reason), now);
     }
 
     private Mono<Void> saveBalanceEvent(
-            TransferEventPayload payload, UUID walletId, String eventType, Instant createdAt) {
+            AccountsValidatedEvent payload, UUID walletId, String eventType, Instant createdAt) {
         return walletOutboxService.save(payload.id(), eventType,
                 new WalletBalanceEvent(payload.id(), walletId, payload.amount(), normalizeCurrency(payload.currency())),
                 createdAt);
     }
 
-    private void validate(TransferEventPayload payload) {
+    private void validate(AccountsValidatedEvent payload) {
         if (payload == null
                 || payload.id() == null
                 || payload.sourceAccountId() == null
@@ -187,24 +190,4 @@ public class WalletService {
     private String normalizeCurrency(String currency) {
         return currency.toUpperCase(Locale.ROOT);
     }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record TransferEventPayload(
-            UUID id,
-            UUID sourceAccountId,
-            UUID targetAccountId,
-            BigDecimal amount,
-            String currency) {}
-
-    public record WalletTransferOutcome(UUID transferId, String status, String reason) {}
-
-    public record WalletBalanceEvent(UUID transferId, UUID walletId, BigDecimal amount, String currency) {}
-
-    public record WalletDomainEvent(
-            UUID transferId,
-            UUID walletId,
-            UUID accountId,
-            UUID counterpartyAccountId,
-            BigDecimal amount,
-            String currency) {}
 }
