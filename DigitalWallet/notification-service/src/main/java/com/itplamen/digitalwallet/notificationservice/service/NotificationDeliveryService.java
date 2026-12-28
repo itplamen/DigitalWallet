@@ -176,7 +176,6 @@ public class NotificationDeliveryService {
             Instant createdAt,
             Instant sentAt) {
         return NotificationRecord.builder()
-                .id(UUID.randomUUID())
                 .accountId(accountId)
                 .channel(channel)
                 .template(template)
