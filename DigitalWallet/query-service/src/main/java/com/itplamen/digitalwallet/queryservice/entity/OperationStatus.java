@@ -27,6 +27,9 @@ public class OperationStatus {
     @Field("status")
     private final OperationState status;
 
+    @Field("failure_reason")
+    private final String failureReason;
+
     @Field("amount")
     private final BigDecimal amount;
 
@@ -40,6 +43,9 @@ public class OperationStatus {
     @Indexed
     @Field("target_account_id")
     private final UUID targetAccountId;
+
+    @Field("created_at")
+    private final Instant createdAt;
 
     @Field("updated_at")
     private final Instant updatedAt;
