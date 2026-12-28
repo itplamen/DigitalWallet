@@ -8,6 +8,7 @@ import com.itplamen.digitalwallet.paymentservice.entity.PaymentType;
 import com.itplamen.digitalwallet.paymentservice.mapper.PaymentMapper;
 import com.itplamen.digitalwallet.paymentservice.repository.PaymentRepository;
 import com.itplamen.digitalwallet.platform.idempotency.service.IdempotentExecutor;
+import com.itplamen.digitalwallet.platform.currency.CurrencyCodes;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOperation;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOutcome;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentResult;
@@ -15,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
-import java.util.Locale;
 import java.util.function.Function;
 
 @Service
@@ -70,6 +70,6 @@ public class PaymentService {
         return new PaymentRequest(
                 request.accountId(),
                 request.amount().stripTrailingZeros(),
-                request.currency().toUpperCase(Locale.ROOT));
+                CurrencyCodes.normalize(request.currency()));
     }
 }

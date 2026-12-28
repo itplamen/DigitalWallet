@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.wallet.service;
 
+import com.itplamen.digitalwallet.platform.currency.CurrencyCodes;
 import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
@@ -18,7 +19,6 @@ import reactor.core.publisher.Mono;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -53,7 +53,7 @@ public class WalletService {
             return recordNotSettled(payload.id(), "SOURCE_AND_TARGET_ACCOUNTS_MUST_DIFFER");
         }
 
-        String currency = normalizeCurrency(payload.currency());
+        String currency = CurrencyCodes.normalize(payload.currency());
         return walletRepository.findByTransferAccounts(payload.sourceAccountId(), payload.targetAccountId())
                 .collectList()
                 .flatMap(wallets -> {
@@ -112,7 +112,7 @@ public class WalletService {
         }
 
         Instant now = Instant.now();
-        String currency = normalizeCurrency(payload.currency());
+        String currency = CurrencyCodes.normalize(payload.currency());
         return walletEventStore.apply(
                         sourceWallet,
                         "WalletDebited",
@@ -165,7 +165,7 @@ public class WalletService {
     private Mono<Void> saveBalanceEvent(
             AccountsValidatedEvent payload, UUID walletId, String eventType, Instant createdAt) {
         return walletOutboxService.save(payload.id(), eventType,
-                new WalletBalanceEvent(payload.id(), walletId, payload.amount(), normalizeCurrency(payload.currency())),
+                new WalletBalanceEvent(payload.id(), walletId, payload.amount(), CurrencyCodes.normalize(payload.currency())),
                 createdAt);
     }
 
@@ -176,8 +176,7 @@ public class WalletService {
                 || payload.targetAccountId() == null
                 || payload.amount() == null
                 || payload.amount().signum() <= 0
-                || payload.currency() == null
-                || !payload.currency().matches("[A-Za-z]{3}")) {
+                || !CurrencyCodes.isValid(payload.currency())) {
             throw new IllegalArgumentException("Transfer event has invalid wallet settlement fields");
         }
 
@@ -185,9 +184,5 @@ public class WalletService {
         if (normalizedAmount.scale() > 8 || normalizedAmount.precision() - normalizedAmount.scale() > 11) {
             throw new IllegalArgumentException("Transfer amount exceeds the supported precision");
         }
-    }
-
-    private String normalizeCurrency(String currency) {
-        return currency.toUpperCase(Locale.ROOT);
     }
 }

@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.transfer.service;
 
+import com.itplamen.digitalwallet.platform.currency.CurrencyCodes;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOperation;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentOutcome;
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentResult;
@@ -19,7 +20,6 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -56,7 +56,7 @@ public class TransferService {
                 request.sourceAccountId(),
                 request.targetAccountId(),
                 request.amount().stripTrailingZeros(),
-                request.currency().toUpperCase(Locale.ROOT));
+                CurrencyCodes.normalize(request.currency()));
     }
 
     public Mono<Transfer> getTransfer(UUID transferId) {

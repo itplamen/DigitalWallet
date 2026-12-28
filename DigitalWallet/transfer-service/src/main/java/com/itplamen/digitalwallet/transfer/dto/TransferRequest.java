@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.transfer.dto;
 
 import com.itplamen.digitalwallet.platform.idempotency.dto.IdempotentRequest;
+import com.itplamen.digitalwallet.platform.currency.CurrencyCodes;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -24,7 +25,7 @@ public record TransferRequest(
         BigDecimal amount,
 
         @NotBlank(message = "Currency is required")
-        @Pattern(regexp = "[A-Za-z]{3}", message = "Currency must be a 3-letter code")
+        @Pattern(regexp = CurrencyCodes.REGEX, message = "Currency must be a 3-letter code")
         String currency
 ) implements IdempotentRequest {
     @AssertTrue(message = "Source and target accounts must be different")
