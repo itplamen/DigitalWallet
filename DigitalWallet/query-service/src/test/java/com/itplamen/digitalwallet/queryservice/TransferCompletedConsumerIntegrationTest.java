@@ -84,7 +84,7 @@ class TransferCompletedConsumerIntegrationTest {
 
     @Test
     void ignoresOtherTransferEventTypes() {
-        publish("TransferFailed", UUID.randomUUID());
+        publish("AccountsValidated", UUID.randomUUID());
 
         await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(operationStatusRepository.findById(transferId).block()).isNull());

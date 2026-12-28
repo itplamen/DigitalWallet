@@ -6,7 +6,7 @@ import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
-import com.itplamen.digitalwallet.wallet.event.WalletBalanceEvent;
+import com.itplamen.digitalwallet.contracts.wallet.WalletMovementEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletDomainEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletTransferOutcomeEvent;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
@@ -355,14 +355,28 @@ class WalletServiceAccountsValidatedTest {
 
         ArgumentCaptor<Object> debited = ArgumentCaptor.forClass(Object.class);
         verify(walletOutboxService).save(eq(transferId), eq(WalletEventType.WALLET_DEBITED), debited.capture(), any(Instant.class));
-        assertThat(debited.getValue()).isEqualTo(new WalletBalanceEvent(transferId, source.getId(), amount, currency));
+        assertThat(debited.getValue()).usingRecursiveComparison().ignoringFields("occurredAt").isEqualTo(movement(source, target, amount, amount.negate()));
 
         ArgumentCaptor<Object> credited = ArgumentCaptor.forClass(Object.class);
         verify(walletOutboxService).save(eq(transferId), eq(WalletEventType.WALLET_CREDITED), credited.capture(), any(Instant.class));
-        assertThat(credited.getValue()).isEqualTo(new WalletBalanceEvent(transferId, target.getId(), amount, currency));
+        assertThat(credited.getValue()).usingRecursiveComparison().ignoringFields("occurredAt").isEqualTo(movement(target, source, amount, amount));
 
         ArgumentCaptor<Object> settled = ArgumentCaptor.forClass(Object.class);
         verify(walletOutboxService).save(eq(transferId), eq(WalletEventType.WALLET_TRANSFER_SETTLED), settled.capture(), any(Instant.class));
         assertThat(settled.getValue()).isEqualTo(new WalletTransferOutcomeEvent(transferId, "COMPLETED", null));
+    }
+
+    private WalletMovementEvent movement(Wallet wallet, Wallet counterparty, BigDecimal amount, BigDecimal balanceDelta) {
+        return new WalletMovementEvent(
+                transferId,
+                null,
+                wallet.getId(),
+                wallet.getAccountId(),
+                counterparty.getAccountId(),
+                amount,
+                "EUR",
+                wallet.getVersion() + 1,
+                wallet.getBalance().add(balanceDelta),
+                null);
     }
 }
