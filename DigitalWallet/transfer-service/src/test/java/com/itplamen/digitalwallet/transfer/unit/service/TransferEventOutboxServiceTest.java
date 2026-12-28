@@ -5,8 +5,7 @@ import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageReposi
 import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
-import com.itplamen.digitalwallet.transfer.mapper.JsonPayloadConverter;
-import com.itplamen.digitalwallet.transfer.mapper.TransferOutboxMapperImpl;
+import com.itplamen.digitalwallet.transfer.mapper.TransferEventMapperImpl;
 import com.itplamen.digitalwallet.transfer.service.TransferEventOutboxService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,9 +42,8 @@ class TransferEventOutboxServiceTest {
     @BeforeEach
     void setUp() {
         transferEventOutboxService = new TransferEventOutboxService(
-                outboxMessageRepository,
                 new OutboxMessageWriter(objectMapper, outboxMessageRepository),
-                new TransferOutboxMapperImpl(new JsonPayloadConverter(objectMapper)));
+                new TransferEventMapperImpl());
         transfer = Transfer.builder()
                 .id(UUID.randomUUID())
                 .sourceAccountId(UUID.randomUUID())
@@ -76,7 +74,6 @@ class TransferEventOutboxServiceTest {
         assertThat(payload.get("targetAccountId").asString()).isEqualTo(transfer.getTargetAccountId().toString());
         assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("12.5");
         assertThat(payload.get("currency").asString()).isEqualTo("EUR");
-        assertThat(payload.get("status").asString()).isEqualTo("PENDING");
     }
 
     @Test

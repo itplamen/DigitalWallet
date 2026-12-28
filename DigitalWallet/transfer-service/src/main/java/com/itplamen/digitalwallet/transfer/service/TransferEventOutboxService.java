@@ -1,13 +1,11 @@
 package com.itplamen.digitalwallet.transfer.service;
 
-import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
-import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
+import com.itplamen.digitalwallet.contracts.transfer.TransferCompletedEvent;
+import com.itplamen.digitalwallet.contracts.transfer.TransferEventType;
+import com.itplamen.digitalwallet.contracts.transfer.TransferFailedEvent;
 import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
-import com.itplamen.digitalwallet.transfer.event.TransferCompletedEvent;
-import com.itplamen.digitalwallet.transfer.event.TransferEventType;
-import com.itplamen.digitalwallet.transfer.event.TransferFailedEvent;
-import com.itplamen.digitalwallet.transfer.mapper.TransferOutboxMapper;
+import com.itplamen.digitalwallet.transfer.mapper.TransferEventMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -18,13 +16,15 @@ public class TransferEventOutboxService {
 
     private static final String AGGREGATE_TYPE = "Transfer";
 
-    private final OutboxMessageRepository outboxMessageRepository;
     private final OutboxMessageWriter outboxMessageWriter;
-    private final TransferOutboxMapper transferOutboxMapper;
+    private final TransferEventMapper transferEventMapper;
 
     public Mono<Void> saveInitiated(Transfer transfer) {
-        OutboxMessage outboxMessage = transferOutboxMapper.toTransferRequestedMessage(transfer);
-        return outboxMessageRepository.save(outboxMessage).then();
+        return outboxMessageWriter.save(
+                AGGREGATE_TYPE,
+                transfer.getId(),
+                TransferEventType.TRANSFER_REQUESTED.getEventType(),
+                transferEventMapper.toTransferRequestedEvent(transfer));
     }
 
     public Mono<Void> saveCompleted(Transfer transfer) {

@@ -1,7 +1,7 @@
 package com.itplamen.digitalwallet.queryservice.consumer;
 
 import com.itplamen.digitalwallet.platform.messaging.consumer.EventConsumer;
-import com.itplamen.digitalwallet.queryservice.event.TransferCompletedEvent;
+import com.itplamen.digitalwallet.contracts.transfer.TransferCompletedEvent;
 import com.itplamen.digitalwallet.queryservice.service.TransferCompletedConsumerService;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerRecord;

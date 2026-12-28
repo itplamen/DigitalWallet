@@ -1,7 +1,7 @@
 package com.itplamen.digitalwallet.account.unit.service;
 
 import com.itplamen.digitalwallet.account.event.AccountsRejectedEvent;
-import com.itplamen.digitalwallet.account.event.TransferRequestedEvent;
+import com.itplamen.digitalwallet.contracts.transfer.TransferRequestedEvent;
 import com.itplamen.digitalwallet.account.service.AccountEligibilityValidator;
 import com.itplamen.digitalwallet.account.service.AccountEligibilityValidator.ValidationResult;
 import com.itplamen.digitalwallet.account.service.OutboxMessageService;

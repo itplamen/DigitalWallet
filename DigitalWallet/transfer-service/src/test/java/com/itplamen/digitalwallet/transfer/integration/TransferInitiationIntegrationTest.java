@@ -110,7 +110,6 @@ class TransferInitiationIntegrationTest {
         assertThat(payload.get("targetAccountId").asString()).isEqualTo(target.toString());
         assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("10.50");
         assertThat(payload.get("currency").asString()).isEqualTo("EUR");
-        assertThat(payload.get("status").asString()).isEqualTo("PENDING");
     }
 
     @ParameterizedTest(name = "{0}")

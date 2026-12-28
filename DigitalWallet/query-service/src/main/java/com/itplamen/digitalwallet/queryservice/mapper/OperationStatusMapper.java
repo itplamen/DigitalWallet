@@ -3,7 +3,7 @@ package com.itplamen.digitalwallet.queryservice.mapper;
 import com.itplamen.digitalwallet.queryservice.entity.OperationKind;
 import com.itplamen.digitalwallet.queryservice.entity.OperationState;
 import com.itplamen.digitalwallet.queryservice.entity.OperationStatus;
-import com.itplamen.digitalwallet.queryservice.event.TransferCompletedEvent;
+import com.itplamen.digitalwallet.contracts.transfer.TransferCompletedEvent;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;

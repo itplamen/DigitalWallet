@@ -1,7 +1,7 @@
 package com.itplamen.digitalwallet.account.unit.consumer;
 
 import com.itplamen.digitalwallet.account.consumer.TransferRequestedConsumer;
-import com.itplamen.digitalwallet.account.event.TransferRequestedEvent;
+import com.itplamen.digitalwallet.contracts.transfer.TransferRequestedEvent;
 import com.itplamen.digitalwallet.account.service.TransferRequestConsumerService;
 import com.itplamen.digitalwallet.platform.messaging.header.EventHeaders;
 import org.apache.kafka.clients.consumer.ConsumerRecord;

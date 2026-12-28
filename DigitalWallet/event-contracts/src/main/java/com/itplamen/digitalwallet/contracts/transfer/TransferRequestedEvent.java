@@ -1,4 +1,4 @@
-package com.itplamen.digitalwallet.account.event;
+package com.itplamen.digitalwallet.contracts.transfer;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 

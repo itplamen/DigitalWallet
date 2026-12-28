@@ -1,6 +1,6 @@
 package com.itplamen.digitalwallet.queryservice.service;
 
-import com.itplamen.digitalwallet.queryservice.event.TransferCompletedEvent;
+import com.itplamen.digitalwallet.contracts.transfer.TransferCompletedEvent;
 import com.itplamen.digitalwallet.queryservice.mapper.OperationStatusMapper;
 import com.itplamen.digitalwallet.queryservice.repository.OperationStatusRepository;
 import lombok.RequiredArgsConstructor;

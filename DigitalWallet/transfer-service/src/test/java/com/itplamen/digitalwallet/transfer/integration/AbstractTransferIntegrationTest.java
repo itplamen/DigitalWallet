@@ -8,7 +8,7 @@ import com.itplamen.digitalwallet.transfer.TestcontainersConfiguration;
 import com.itplamen.digitalwallet.transfer.entity.AuditLog;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
-import com.itplamen.digitalwallet.transfer.event.TransferEventType;
+import com.itplamen.digitalwallet.contracts.transfer.TransferEventType;
 import com.itplamen.digitalwallet.transfer.repository.AuditLogRepository;
 import com.itplamen.digitalwallet.transfer.repository.TransferRepository;
 import com.itplamen.digitalwallet.transfer.service.TransferService;

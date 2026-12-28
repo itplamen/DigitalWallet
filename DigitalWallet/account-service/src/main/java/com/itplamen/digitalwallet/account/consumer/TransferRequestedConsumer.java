@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.account.consumer;
 
-import com.itplamen.digitalwallet.account.event.TransferRequestedEvent;
+import com.itplamen.digitalwallet.contracts.transfer.TransferEventType;
+import com.itplamen.digitalwallet.contracts.transfer.TransferRequestedEvent;
 import com.itplamen.digitalwallet.account.service.TransferRequestConsumerService;
 import com.itplamen.digitalwallet.platform.messaging.consumer.EventConsumer;
 import lombok.RequiredArgsConstructor;
@@ -15,8 +16,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TransferRequestedConsumer extends EventConsumer<TransferRequestedEvent> {
 
-    private static final String TRANSFER_REQUESTED = "TransferRequested";
-
     private final TransferRequestConsumerService transferRequestConsumerService;
 
     @KafkaListener(topics = "transfer-events", groupId = "account-service-group")
@@ -26,7 +25,7 @@ public class TransferRequestedConsumer extends EventConsumer<TransferRequestedEv
 
     @Override
     protected String eventType() {
-        return TRANSFER_REQUESTED;
+        return TransferEventType.TRANSFER_REQUESTED.getEventType();
     }
 
     @Override

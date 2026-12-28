@@ -2,7 +2,7 @@ package com.itplamen.digitalwallet.transfer.integration;
 
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
 import com.itplamen.digitalwallet.transfer.entity.TransferStatus;
-import com.itplamen.digitalwallet.transfer.event.TransferEventType;
+import com.itplamen.digitalwallet.contracts.transfer.TransferEventType;
 import com.itplamen.digitalwallet.transfer.service.TransferAuditService;
 import com.itplamen.digitalwallet.transfer.service.TransferEventOutboxService;
 import org.junit.jupiter.api.Test;
