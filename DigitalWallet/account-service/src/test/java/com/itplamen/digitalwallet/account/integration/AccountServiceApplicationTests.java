@@ -1,5 +1,6 @@
-package com.itplamen.digitalwallet.account;
+package com.itplamen.digitalwallet.account.integration;
 
+import com.itplamen.digitalwallet.account.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
