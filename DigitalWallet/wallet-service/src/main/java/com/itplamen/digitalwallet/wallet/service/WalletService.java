@@ -8,6 +8,7 @@ import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletBalanceEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletDomainEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletRejectionReason;
 import com.itplamen.digitalwallet.wallet.event.WalletTransferOutcomeEvent;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
@@ -50,7 +51,7 @@ public class WalletService {
 
     private Mono<Void> settleTransfer(AccountsValidatedEvent payload) {
         if (payload.sourceAccountId().equals(payload.targetAccountId())) {
-            return recordNotSettled(payload.id(), "SOURCE_AND_TARGET_ACCOUNTS_MUST_DIFFER");
+            return recordNotSettled(payload.id(), WalletRejectionReason.SOURCE_AND_TARGET_ACCOUNTS_MUST_DIFFER);
         }
 
         String currency = CurrencyCodes.normalize(payload.currency());
@@ -61,12 +62,12 @@ public class WalletService {
 
                     Wallet sourceWallet = findWallet(walletsByAccount, payload.sourceAccountId(), currency);
                     if (sourceWallet == null) {
-                        return recordNotSettled(payload.id(), walletRejectionReason(walletsByAccount, payload.sourceAccountId(), "SOURCE"));
+                        return recordNotSettled(payload.id(), sourceWalletRejection(walletsByAccount, payload.sourceAccountId()));
                     }
 
                     Wallet targetWallet = findWallet(walletsByAccount, payload.targetAccountId(), currency);
                     if (targetWallet == null) {
-                        return recordNotSettled(payload.id(), walletRejectionReason(walletsByAccount, payload.targetAccountId(), "TARGET"));
+                        return recordNotSettled(payload.id(), targetWalletRejection(walletsByAccount, payload.targetAccountId()));
                     }
 
                     return postTransfer(payload, sourceWallet, targetWallet);
@@ -80,13 +81,16 @@ public class WalletService {
                 .orElse(null);
     }
 
-    private String walletRejectionReason(Map<UUID, List<Wallet>> walletsByAccount, UUID accountId, String role) {
-        List<Wallet> wallets = walletsByAccount.getOrDefault(accountId, List.of());
-        if (wallets.isEmpty()) {
-            return role + "_WALLET_NOT_FOUND";
-        }
+    private WalletRejectionReason sourceWalletRejection(Map<UUID, List<Wallet>> walletsByAccount, UUID accountId) {
+        return walletsByAccount.containsKey(accountId)
+                ? WalletRejectionReason.SOURCE_WALLET_CURRENCY_MISMATCH
+                : WalletRejectionReason.SOURCE_WALLET_NOT_FOUND;
+    }
 
-        return role + "_WALLET_CURRENCY_MISMATCH";
+    private WalletRejectionReason targetWalletRejection(Map<UUID, List<Wallet>> walletsByAccount, UUID accountId) {
+        return walletsByAccount.containsKey(accountId)
+                ? WalletRejectionReason.TARGET_WALLET_CURRENCY_MISMATCH
+                : WalletRejectionReason.TARGET_WALLET_NOT_FOUND;
     }
 
     private Mono<Reservation> createReservation(UUID walletId, AccountsValidatedEvent payload) {
@@ -108,7 +112,7 @@ public class WalletService {
             Wallet sourceWallet,
             Wallet targetWallet) {
         if (sourceWallet.getBalance().compareTo(payload.amount()) < 0) {
-            return recordNotSettled(payload.id(), "INSUFFICIENT_FUNDS");
+            return recordNotSettled(payload.id(), WalletRejectionReason.INSUFFICIENT_FUNDS);
         }
 
         Instant now = Instant.now();
@@ -144,9 +148,9 @@ public class WalletService {
                 .then(recordResult(payload.id(), "COMPLETED", null, "WalletTransferSettled"));
     }
 
-    private Mono<Void> recordNotSettled(UUID transferId, String reason) {
+    private Mono<Void> recordNotSettled(UUID transferId, WalletRejectionReason reason) {
         log.warn("Transfer {} failed in wallet settlement: {}", transferId, reason);
-        return recordResult(transferId, "NOT_SETTLED", reason, "WalletTransferNotSettled");
+        return recordResult(transferId, "NOT_SETTLED", reason.name(), "WalletTransferNotSettled");
     }
 
     private Mono<Void> completeReservation(Reservation reservation, ReservationStatus status) {
@@ -162,8 +166,7 @@ public class WalletService {
         return walletOutboxService.save(transferId, eventType, new WalletTransferOutcomeEvent(transferId, status, reason), now);
     }
 
-    private Mono<Void> saveBalanceEvent(
-            AccountsValidatedEvent payload, UUID walletId, String eventType, Instant createdAt) {
+    private Mono<Void> saveBalanceEvent(AccountsValidatedEvent payload, UUID walletId, String eventType, Instant createdAt) {
         return walletOutboxService.save(payload.id(), eventType,
                 new WalletBalanceEvent(payload.id(), walletId, payload.amount(), CurrencyCodes.normalize(payload.currency())),
                 createdAt);

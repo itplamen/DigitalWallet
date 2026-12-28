@@ -1,0 +1,11 @@
+package com.itplamen.digitalwallet.wallet.event;
+
+public enum WalletRejectionReason {
+
+    SOURCE_AND_TARGET_ACCOUNTS_MUST_DIFFER,
+    SOURCE_WALLET_NOT_FOUND,
+    SOURCE_WALLET_CURRENCY_MISMATCH,
+    TARGET_WALLET_NOT_FOUND,
+    TARGET_WALLET_CURRENCY_MISMATCH,
+    INSUFFICIENT_FUNDS
+}
