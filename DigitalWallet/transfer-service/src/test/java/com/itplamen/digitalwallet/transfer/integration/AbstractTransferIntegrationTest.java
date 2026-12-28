@@ -77,8 +77,12 @@ abstract class AbstractTransferIntegrationTest {
     }
 
     protected List<InboxMessage> inboxMessagesFor(UUID eventId) {
+        return inboxMessagesFor(eventId, WALLET_SETTLED_CONSUMER);
+    }
+
+    protected List<InboxMessage> inboxMessagesFor(UUID eventId, String consumer) {
         return inboxMessageRepository.findAll()
-                .filter(message -> message.getId().equals(eventId) && WALLET_SETTLED_CONSUMER.equals(message.getConsumer()))
+                .filter(message -> message.getId().equals(eventId) && consumer.equals(message.getConsumer()))
                 .collectList()
                 .block();
     }

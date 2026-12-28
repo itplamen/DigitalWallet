@@ -21,6 +21,8 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -159,18 +161,95 @@ class TransferRequestedIntegrationTest {
         });
     }
 
+    @ParameterizedTest(name = "source {0}, target {1} -> {2}")
+    @CsvSource({
+            "MISSING,  ACTIVE,   SOURCE_ACCOUNT_NOT_FOUND",
+            "ACTIVE,   MISSING,  TARGET_ACCOUNT_NOT_FOUND",
+            "SUSPENDED, ACTIVE,  SOURCE_ACCOUNT_SUSPENDED",
+            "CLOSED,   ACTIVE,   SOURCE_ACCOUNT_CLOSED",
+            "ACTIVE,   SUSPENDED, TARGET_ACCOUNT_SUSPENDED",
+            "ACTIVE,   CLOSED,   TARGET_ACCOUNT_CLOSED"})
+    void storesAccountsRejectedWithTheReasonInTheOutbox(String sourceState, String targetState, String reason) {
+        Transfer transfer = newTransfer(accountIn(sourceState), accountIn(targetState));
+
+        publishTransferRequested(transfer);
+
+        OutboxMessage message = awaitOutboxMessage(transfer.transferId(), AccountEventType.ACCOUNTS_REJECTED);
+        assertThat(message.getAggregateType()).isEqualTo(AccountAggregateType.TRANSFER.getAggregateType());
+        assertThat(message.getAggregateId()).isEqualTo(transfer.transferId().toString());
+        assertThat(message.getCreatedAt()).isNotNull();
+        JsonNode payload = objectMapper.readTree(message.getPayload().asString());
+        assertThat(payload.get("transferId").asString()).isEqualTo(transfer.transferId().toString());
+        assertThat(payload.get("reason").asString()).isEqualTo(reason);
+        assertThat(outboxMessagesFor(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED)).isEmpty();
+        assertThat(awaitInboxMessage(transfer.eventId()).getConsumer()).isEqualTo(INBOX_CONSUMER);
+    }
+
+    @ParameterizedTest(name = "source {0}, target {1} -> {2}")
+    @CsvSource({
+            "MISSING,  ACTIVE,   SOURCE_ACCOUNT_NOT_FOUND",
+            "ACTIVE,   MISSING,  TARGET_ACCOUNT_NOT_FOUND",
+            "SUSPENDED, ACTIVE,  SOURCE_ACCOUNT_SUSPENDED",
+            "CLOSED,   ACTIVE,   SOURCE_ACCOUNT_CLOSED",
+            "ACTIVE,   SUSPENDED, TARGET_ACCOUNT_SUSPENDED",
+            "ACTIVE,   CLOSED,   TARGET_ACCOUNT_CLOSED"})
+    void publishesAccountsRejectedWithTheReasonToAccountEventsTopic(String sourceState, String targetState, String reason) {
+        Transfer transfer = newTransfer(accountIn(sourceState), accountIn(targetState));
+
+        publishTransferRequested(transfer);
+
+        OutboxMessage message = awaitOutboxMessage(transfer.transferId(), AccountEventType.ACCOUNTS_REJECTED);
+        ConsumerRecord<String, String> published = awaitPublished(transfer.transferId(), AccountEventType.ACCOUNTS_REJECTED);
+        assertThat(published.key()).isEqualTo(transfer.transferId().toString());
+        assertThat(headerValue(published, EventHeaders.EVENT_ID)).isEqualTo(message.getId().toString());
+        JsonNode payload = objectMapper.readTree(published.value());
+        assertThat(payload.get("transferId").asString()).isEqualTo(transfer.transferId().toString());
+        assertThat(payload.get("reason").asString()).isNotBlank().isEqualTo(reason);
+        assertThat(findPublished(transfer.transferId(), AccountEventType.ACCOUNTS_VALIDATED)).isNull();
+    }
+
+    @Test
+    void reportsTheSourceAccountFirstWhenBothAccountsAreMissing() {
+        Transfer transfer = newTransfer(accountIn("MISSING"), accountIn("MISSING"));
+
+        publishTransferRequested(transfer);
+
+        OutboxMessage message = awaitOutboxMessage(transfer.transferId(), AccountEventType.ACCOUNTS_REJECTED);
+        assertThat(objectMapper.readTree(message.getPayload().asString()).get("reason").asString())
+                .isEqualTo("SOURCE_ACCOUNT_NOT_FOUND");
+    }
+
+    @Test
+    void rejectsARedeliveredTransferRequestedOnlyOnce() {
+        Transfer transfer = newTransfer(accountIn("SUSPENDED"), accountIn("ACTIVE"));
+        publishTransferRequested(transfer);
+        awaitOutboxMessage(transfer.transferId(), AccountEventType.ACCOUNTS_REJECTED);
+
+        publishTransferRequested(transfer);
+
+        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            assertThat(outboxMessagesFor(transfer.transferId(), AccountEventType.ACCOUNTS_REJECTED)).hasSize(1);
+            assertThat(inboxMessagesFor(transfer.eventId())).hasSize(1);
+        });
+    }
+
     private Account eligibleAccount() {
-        return accountRepository.save(Account.builder()
-                        .id(UUID.randomUUID())
-                        .accountNumber("ACC-" + UUID.randomUUID())
-                        .customerName("Test Customer")
-                        .email("customer@example.com")
-                        .status(AccountStatus.ACTIVE)
-                        .kycChecked(true)
-                        .transferLimit(new BigDecimal("1000"))
-                        .createdAt(Instant.now())
-                        .build())
-                .block();
+        return accountIn("ACTIVE");
+    }
+
+    private Account accountIn(String state) {
+        Account account = Account.builder()
+                .id(UUID.randomUUID())
+                .accountNumber("ACC-" + UUID.randomUUID())
+                .customerName("Test Customer")
+                .email("customer@example.com")
+                .status("MISSING".equals(state) ? AccountStatus.ACTIVE : AccountStatus.valueOf(state))
+                .kycChecked(true)
+                .transferLimit(new BigDecimal("1000"))
+                .createdAt(Instant.now())
+                .build();
+
+        return "MISSING".equals(state) ? account : accountRepository.save(account).block();
     }
 
     private Transfer newTransfer(Account source, Account target) {

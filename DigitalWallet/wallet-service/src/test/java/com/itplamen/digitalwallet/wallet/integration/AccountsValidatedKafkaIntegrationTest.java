@@ -152,17 +152,66 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
 
         publishAccountsValidated(eventId, "25.50");
 
-        awaitOutboxMessage(WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
-        ConsumerRecord<String, String> published = awaitPublished(WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
-        JsonNode outcome = json(published.value());
-        assertThat(published.key()).isEqualTo(transferId.toString());
-        assertThat(outcome.get("status").asString()).isEqualTo("NOT_SETTLED");
-        assertThat(outcome.get("reason").asString()).isEqualTo("INSUFFICIENT_FUNDS");
+        assertPublishedNotSettled("INSUFFICIENT_FUNDS");
         assertThat(reload(source).getBalance()).isEqualByComparingTo("10");
         assertThat(reload(target).getBalance()).isEqualByComparingTo("5");
         assertThat(walletEvents(source)).isEmpty();
         assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_DEBITED)).isEmpty();
         assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_CREDITED)).isEmpty();
+    }
+
+    @Test
+    void publishesNotSettledWithTheReasonWhenSourceAndTargetAccountsAreTheSame() {
+        Wallet wallet = createWallet(sourceAccountId, "EUR", "100");
+
+        publish(ACCOUNTS_VALIDATED, eventId, sourceAccountId, sourceAccountId, "25.50", "EUR");
+
+        assertPublishedNotSettled("SOURCE_AND_TARGET_ACCOUNTS_MUST_DIFFER");
+        assertThat(reload(wallet).getBalance()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void publishesNotSettledWithTheReasonWhenTheSourceWalletIsMissing() {
+        Wallet target = createWallet(targetAccountId, "EUR", "5");
+
+        publishAccountsValidated(eventId, "25.50");
+
+        assertPublishedNotSettled("SOURCE_WALLET_NOT_FOUND");
+        assertThat(reload(target).getBalance()).isEqualByComparingTo("5");
+    }
+
+    @Test
+    void publishesNotSettledWithTheReasonWhenTheTargetWalletIsMissing() {
+        Wallet source = createWallet(sourceAccountId, "EUR", "100");
+
+        publishAccountsValidated(eventId, "25.50");
+
+        assertPublishedNotSettled("TARGET_WALLET_NOT_FOUND");
+        assertThat(reload(source).getBalance()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void publishesNotSettledWithTheReasonWhenTheSourceWalletCurrencyDiffers() {
+        Wallet source = createWallet(sourceAccountId, "USD", "100");
+        Wallet target = createWallet(targetAccountId, "EUR", "5");
+
+        publishAccountsValidated(eventId, "25.50");
+
+        assertPublishedNotSettled("SOURCE_WALLET_CURRENCY_MISMATCH");
+        assertThat(reload(source).getBalance()).isEqualByComparingTo("100");
+        assertThat(reload(target).getBalance()).isEqualByComparingTo("5");
+    }
+
+    @Test
+    void publishesNotSettledWithTheReasonWhenTheTargetWalletCurrencyDiffers() {
+        Wallet source = createWallet(sourceAccountId, "EUR", "100");
+        Wallet target = createWallet(targetAccountId, "USD", "5");
+
+        publishAccountsValidated(eventId, "25.50");
+
+        assertPublishedNotSettled("TARGET_WALLET_CURRENCY_MISMATCH");
+        assertThat(reload(source).getBalance()).isEqualByComparingTo("100");
+        assertThat(reload(target).getBalance()).isEqualByComparingTo("5");
     }
 
     @Test
@@ -196,17 +245,33 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         });
     }
 
+    private void assertPublishedNotSettled(String reason) {
+        ConsumerRecord<String, String> published = awaitPublished(WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
+        JsonNode outcome = json(published.value());
+        assertThat(published.key()).isEqualTo(transferId.toString());
+        assertThat(outcome.get("transferId").asString()).isEqualTo(transferId.toString());
+        assertThat(outcome.get("status").asString()).isEqualTo("NOT_SETTLED");
+        assertThat(outcome.get("reason").asString()).isNotBlank().isEqualTo(reason);
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_TRANSFER_SETTLED)).isEmpty();
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_DEBITED)).isEmpty();
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_CREDITED)).isEmpty();
+    }
+
     private void publishAccountsValidated(UUID eventId, String amount) {
         publish(ACCOUNTS_VALIDATED, eventId, amount);
     }
 
     private void publish(String eventType, UUID eventId, String amount) {
+        publish(eventType, eventId, sourceAccountId, targetAccountId, amount, "EUR");
+    }
+
+    private void publish(String eventType, UUID eventId, UUID source, UUID target, String amount, String currency) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("id", transferId);
-        payload.put("sourceAccountId", sourceAccountId);
-        payload.put("targetAccountId", targetAccountId);
+        payload.put("sourceAccountId", source);
+        payload.put("targetAccountId", target);
         payload.put("amount", new BigDecimal(amount));
-        payload.put("currency", "EUR");
+        payload.put("currency", currency);
 
         ProducerRecord<String, String> record = new ProducerRecord<>(
                 ACCOUNT_EVENTS_TOPIC, transferId.toString(), objectMapper.writeValueAsString(payload));
