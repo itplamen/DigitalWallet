@@ -96,7 +96,8 @@ public class WalletService {
                 .status(ReservationStatus.ACTIVE)
                 .createdAt(now)
                 .build();
-        return reservationRepository.save(reservation);
+        return reservationRepository.insertActive(reservation.getId(), walletId, payload.id(), payload.amount(), now)
+                .thenReturn(reservation);
     }
 
     private Mono<Void> postTransfer(
