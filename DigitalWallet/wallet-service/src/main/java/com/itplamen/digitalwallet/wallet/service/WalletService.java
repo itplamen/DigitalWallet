@@ -6,9 +6,9 @@ import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
-import com.itplamen.digitalwallet.wallet.event.WalletBalanceEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletDomainEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletEventType;
+import com.itplamen.digitalwallet.wallet.event.WalletMovementEvents;
 import com.itplamen.digitalwallet.wallet.event.WalletRejectionReason;
 import com.itplamen.digitalwallet.wallet.event.WalletTransferOutcomeEvent;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
@@ -144,8 +144,8 @@ public class WalletService {
                                 payload.amount(),
                                 now)
                         .then(completeReservation(reservation, ReservationStatus.CAPTURED)))
-                .then(saveBalanceEvent(payload, sourceWallet.getId(), WalletEventType.WALLET_DEBITED, now))
-                .then(saveBalanceEvent(payload, targetWallet.getId(), WalletEventType.WALLET_CREDITED, now))
+                .then(saveBalanceEvent(payload, sourceWallet, targetWallet, WalletEventType.WALLET_DEBITED, payload.amount().negate(), now))
+                .then(saveBalanceEvent(payload, targetWallet, sourceWallet, WalletEventType.WALLET_CREDITED, payload.amount(), now))
                 .then(recordResult(payload.id(), "COMPLETED", null, WalletEventType.WALLET_TRANSFER_SETTLED));
     }
 
@@ -167,9 +167,16 @@ public class WalletService {
         return walletOutboxService.save(transferId, eventType, new WalletTransferOutcomeEvent(transferId, status, reason), now);
     }
 
-    private Mono<Void> saveBalanceEvent(AccountsValidatedEvent payload, UUID walletId, WalletEventType eventType, Instant createdAt) {
+    private Mono<Void> saveBalanceEvent(
+            AccountsValidatedEvent payload,
+            Wallet wallet,
+            Wallet counterpartyWallet,
+            WalletEventType eventType,
+            BigDecimal balanceDelta,
+            Instant createdAt) {
         return walletOutboxService.save(payload.id(), eventType,
-                new WalletBalanceEvent(payload.id(), walletId, payload.amount(), CurrencyCodes.normalize(payload.currency())),
+                WalletMovementEvents.transfer(
+                        payload.id(), wallet, counterpartyWallet.getAccountId(), payload.amount(), balanceDelta, createdAt),
                 createdAt);
     }
 

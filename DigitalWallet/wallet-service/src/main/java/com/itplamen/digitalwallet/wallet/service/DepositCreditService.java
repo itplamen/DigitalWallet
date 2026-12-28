@@ -1,11 +1,12 @@
 package com.itplamen.digitalwallet.wallet.service;
 
+import com.itplamen.digitalwallet.contracts.wallet.WalletMovementEvent;
 import com.itplamen.digitalwallet.platform.currency.CurrencyCodes;
 import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.DepositConfirmedEvent;
-import com.itplamen.digitalwallet.wallet.event.WalletCreditedEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletEventType;
+import com.itplamen.digitalwallet.wallet.event.WalletMovementEvents;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -44,8 +45,7 @@ public class DepositCreditService {
 
     private Mono<Void> credit(DepositConfirmedEvent payload, Wallet wallet) {
         Instant now = Instant.now();
-        WalletCreditedEvent event = new WalletCreditedEvent(
-                payload.paymentId(), wallet.getId(), wallet.getAccountId(), payload.amount(), wallet.getCurrency());
+        WalletMovementEvent event = WalletMovementEvents.deposit(payload.paymentId(), wallet, payload.amount(), now);
 
         return walletEventStore.apply(wallet, WalletEventType.WALLET_CREDITED, event, payload.amount(), now)
                 .then(walletOutboxService.save(payload.paymentId(), WalletEventType.WALLET_CREDITED, event, now));
