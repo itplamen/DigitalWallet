@@ -4,14 +4,13 @@ import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
 import com.itplamen.digitalwallet.transfer.entity.Transfer;
+import com.itplamen.digitalwallet.transfer.event.TransferCompletedEvent;
 import com.itplamen.digitalwallet.transfer.event.TransferEventType;
+import com.itplamen.digitalwallet.transfer.event.TransferFailedEvent;
 import com.itplamen.digitalwallet.transfer.mapper.TransferOutboxMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
-
-import java.math.BigDecimal;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -54,19 +53,4 @@ public class TransferEventOutboxService {
                         transfer.getCurrency(),
                         reason));
     }
-
-    public record TransferCompletedEvent(
-            UUID transferId,
-            UUID sourceAccountId,
-            UUID targetAccountId,
-            BigDecimal amount,
-            String currency) { }
-
-    public record TransferFailedEvent(
-            UUID transferId,
-            UUID sourceAccountId,
-            UUID targetAccountId,
-            BigDecimal amount,
-            String currency,
-            String reason) { }
 }
