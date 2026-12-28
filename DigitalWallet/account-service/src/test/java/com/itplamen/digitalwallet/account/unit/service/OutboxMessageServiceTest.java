@@ -2,15 +2,15 @@ package com.itplamen.digitalwallet.account.unit.service;
 
 import com.itplamen.digitalwallet.account.entity.Account;
 import com.itplamen.digitalwallet.account.event.AccountAggregateType;
+import com.itplamen.digitalwallet.account.event.AccountCreatedEvent;
 import com.itplamen.digitalwallet.account.event.AccountEventType;
 import com.itplamen.digitalwallet.account.event.AccountsRejectedEvent;
 import com.itplamen.digitalwallet.account.event.DepositRequestedEvent;
 import com.itplamen.digitalwallet.account.event.PaymentAccountRejectedEvent;
+import com.itplamen.digitalwallet.account.event.PaymentAccountValidatedEvent;
 import com.itplamen.digitalwallet.account.event.TransferRequestedEvent;
 import com.itplamen.digitalwallet.account.event.WithdrawalRequestedEvent;
 import com.itplamen.digitalwallet.account.service.OutboxMessageService;
-import com.itplamen.digitalwallet.account.service.OutboxMessageService.AccountCreatedEvent;
-import com.itplamen.digitalwallet.account.service.OutboxMessageService.PaymentAccountValidatedEvent;
 import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

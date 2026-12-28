@@ -2,10 +2,12 @@ package com.itplamen.digitalwallet.account.service;
 
 import com.itplamen.digitalwallet.account.entity.Account;
 import com.itplamen.digitalwallet.account.event.AccountAggregateType;
+import com.itplamen.digitalwallet.account.event.AccountCreatedEvent;
 import com.itplamen.digitalwallet.account.event.AccountEventType;
 import com.itplamen.digitalwallet.account.event.AccountsRejectedEvent;
 import com.itplamen.digitalwallet.account.event.DepositRequestedEvent;
 import com.itplamen.digitalwallet.account.event.PaymentAccountRejectedEvent;
+import com.itplamen.digitalwallet.account.event.PaymentAccountValidatedEvent;
 import com.itplamen.digitalwallet.account.event.TransferRequestedEvent;
 import com.itplamen.digitalwallet.account.event.WithdrawalRequestedEvent;
 import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
@@ -13,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 @Service
@@ -63,17 +64,7 @@ public class OutboxMessageService {
         return saveEvent(transferId, eventType, payload, AccountAggregateType.TRANSFER);
     }
 
-    private Mono<Void> saveEvent(
-            UUID aggregateId, AccountEventType eventType, Object payload, AccountAggregateType aggregateType) {
-        return outboxMessageWriter.save(
-                aggregateType.getAggregateType(), aggregateId, eventType.getEventType(), payload);
+    private Mono<Void> saveEvent(UUID aggregateId, AccountEventType eventType, Object payload, AccountAggregateType aggregateType) {
+        return outboxMessageWriter.save(aggregateType.getAggregateType(), aggregateId, eventType.getEventType(), payload);
     }
-
-    public record AccountCreatedEvent(UUID accountId, String email, String name) { }
-
-    public record PaymentAccountValidatedEvent(
-            UUID accountId,
-            BigDecimal amount,
-            String currency,
-            UUID paymentId) { }
 }
