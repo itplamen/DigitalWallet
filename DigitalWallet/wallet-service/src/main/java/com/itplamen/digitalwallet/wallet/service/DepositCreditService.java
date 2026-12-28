@@ -5,6 +5,7 @@ import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.DepositConfirmedEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletCreditedEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,8 +47,8 @@ public class DepositCreditService {
         WalletCreditedEvent event = new WalletCreditedEvent(
                 payload.paymentId(), wallet.getId(), wallet.getAccountId(), payload.amount(), wallet.getCurrency());
 
-        return walletEventStore.apply(wallet, "WalletCredited", event, payload.amount(), now)
-                .then(walletOutboxService.save(payload.paymentId(), "WalletCredited", event, now));
+        return walletEventStore.apply(wallet, WalletEventType.WALLET_CREDITED, event, payload.amount(), now)
+                .then(walletOutboxService.save(payload.paymentId(), WalletEventType.WALLET_CREDITED, event, now));
     }
 
     private void validate(DepositConfirmedEvent payload) {

@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.wallet.integration;
 
 import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
@@ -56,7 +57,7 @@ class AccountsValidatedSettlementIntegrationTest extends AbstractWalletIntegrati
 
         assertThat(reload(source).getBalance()).isEqualByComparingTo("0");
         assertThat(reload(target).getBalance()).isEqualByComparingTo("25.50");
-        assertThat(outboxMessagesFor(transferId, "WalletTransferSettled")).hasSize(1);
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_TRANSFER_SETTLED)).hasSize(1);
     }
 
     @Test
@@ -95,7 +96,7 @@ class AccountsValidatedSettlementIntegrationTest extends AbstractWalletIntegrati
         List<WalletEvent> sourceEvents = walletEvents(source);
         assertThat(sourceEvents).hasSize(1);
         assertThat(sourceEvents.getFirst().getVersion()).isEqualTo(1L);
-        assertThat(sourceEvents.getFirst().getEventType()).isEqualTo("WalletDebited");
+        assertThat(sourceEvents.getFirst().getEventType()).isEqualTo(WalletEventType.WALLET_DEBITED.getEventType());
         JsonNode debit = json(sourceEvents.getFirst().getPayload().asString());
         assertThat(debit.get("transferId").asString()).isEqualTo(transferId.toString());
         assertThat(debit.get("walletId").asString()).isEqualTo(source.getId().toString());
@@ -107,7 +108,7 @@ class AccountsValidatedSettlementIntegrationTest extends AbstractWalletIntegrati
         List<WalletEvent> targetEvents = walletEvents(target);
         assertThat(targetEvents).hasSize(1);
         assertThat(targetEvents.getFirst().getVersion()).isEqualTo(1L);
-        assertThat(targetEvents.getFirst().getEventType()).isEqualTo("WalletCredited");
+        assertThat(targetEvents.getFirst().getEventType()).isEqualTo(WalletEventType.WALLET_CREDITED.getEventType());
         JsonNode credit = json(targetEvents.getFirst().getPayload().asString());
         assertThat(credit.get("walletId").asString()).isEqualTo(target.getId().toString());
         assertThat(credit.get("accountId").asString()).isEqualTo(targetAccountId.toString());
@@ -151,28 +152,31 @@ class AccountsValidatedSettlementIntegrationTest extends AbstractWalletIntegrati
 
         List<OutboxMessage> messages = outboxMessagesFor(transferId);
         assertThat(messages.stream().map(OutboxMessage::getEventType).collect(Collectors.toSet()))
-                .isEqualTo(Set.of("WalletDebited", "WalletCredited", "WalletTransferSettled"));
+                .isEqualTo(Set.of(
+                        WalletEventType.WALLET_DEBITED.getEventType(),
+                        WalletEventType.WALLET_CREDITED.getEventType(),
+                        WalletEventType.WALLET_TRANSFER_SETTLED.getEventType()));
         assertThat(messages).hasSize(3).allSatisfy(message -> {
             assertThat(message.getAggregateType()).isEqualTo("Wallet");
             assertThat(message.getAggregateId()).isEqualTo(transferId.toString());
             assertThat(message.getCreatedAt()).isNotNull();
         });
 
-        JsonNode debited = json(outboxMessagesFor(transferId, "WalletDebited").getFirst().getPayload().asString());
+        JsonNode debited = json(outboxMessagesFor(transferId, WalletEventType.WALLET_DEBITED).getFirst().getPayload().asString());
         assertThat(debited.get("transferId").asString()).isEqualTo(transferId.toString());
         assertThat(debited.get("walletId").asString()).isEqualTo(source.getId().toString());
         assertThat(debited.get("amount").decimalValue()).isEqualByComparingTo("25.50");
         assertThat(debited.get("currency").asString()).isEqualTo("EUR");
 
-        JsonNode credited = json(outboxMessagesFor(transferId, "WalletCredited").getFirst().getPayload().asString());
+        JsonNode credited = json(outboxMessagesFor(transferId, WalletEventType.WALLET_CREDITED).getFirst().getPayload().asString());
         assertThat(credited.get("walletId").asString()).isEqualTo(target.getId().toString());
         assertThat(credited.get("amount").decimalValue()).isEqualByComparingTo("25.50");
 
-        JsonNode settled = json(outboxMessagesFor(transferId, "WalletTransferSettled").getFirst().getPayload().asString());
+        JsonNode settled = json(outboxMessagesFor(transferId, WalletEventType.WALLET_TRANSFER_SETTLED).getFirst().getPayload().asString());
         assertThat(settled.get("transferId").asString()).isEqualTo(transferId.toString());
         assertThat(settled.get("status").asString()).isEqualTo("COMPLETED");
         assertThat(settled.get("reason").isNull()).isTrue();
-        assertThat(outboxMessagesFor(transferId, "WalletTransferNotSettled")).isEmpty();
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_TRANSFER_NOT_SETTLED)).isEmpty();
     }
 
     @Test
@@ -320,7 +324,7 @@ class AccountsValidatedSettlementIntegrationTest extends AbstractWalletIntegrati
         List<OutboxMessage> messages = outboxMessagesFor(transferId);
         assertThat(messages).hasSize(1);
         OutboxMessage message = messages.getFirst();
-        assertThat(message.getEventType()).isEqualTo("WalletTransferNotSettled");
+        assertThat(message.getEventType()).isEqualTo(WalletEventType.WALLET_TRANSFER_NOT_SETTLED.getEventType());
         assertThat(message.getAggregateType()).isEqualTo("Wallet");
         JsonNode outcome = json(message.getPayload().asString());
         assertThat(outcome.get("transferId").asString()).isEqualTo(transferId.toString());

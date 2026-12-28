@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.wallet.unit.service;
 
 import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
@@ -27,7 +28,6 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -76,7 +76,7 @@ class WalletServiceAccountsValidatedTest {
             Supplier<Mono<Void>> operation = invocation.getArgument(2);
             return operation.get();
         });
-        lenient().when(walletOutboxService.save(any(UUID.class), anyString(), any(), any(Instant.class))).thenReturn(Mono.empty());
+        lenient().when(walletOutboxService.save(any(UUID.class), any(WalletEventType.class), any(), any(Instant.class))).thenReturn(Mono.empty());
     }
 
     @Test
@@ -185,7 +185,7 @@ class WalletServiceAccountsValidatedTest {
         StepVerifier.create(walletService.processAccountsValidated(EVENT_ID, payload("25.50", "EUR"))).verifyComplete();
 
         verifySettled(source, target, new BigDecimal("25.50"));
-        verify(walletOutboxService, never()).save(any(UUID.class), eq("WalletTransferNotSettled"), any(), any(Instant.class));
+        verify(walletOutboxService, never()).save(any(UUID.class), eq(WalletEventType.WALLET_TRANSFER_NOT_SETTLED), any(), any(Instant.class));
     }
 
     @Test
@@ -218,11 +218,11 @@ class WalletServiceAccountsValidatedTest {
         Wallet source = wallet(sourceAccountId, "100", "EUR");
         Wallet target = wallet(targetAccountId, "5", "EUR");
         stubWallets(source, target);
-        when(walletEventStore.apply(eq(source), eq("WalletDebited"), any(), any(BigDecimal.class), any(Instant.class)))
+        when(walletEventStore.apply(eq(source), eq(WalletEventType.WALLET_DEBITED), any(), any(BigDecimal.class), any(Instant.class)))
                 .thenReturn(Mono.empty());
         when(reservationRepository.insertActive(any(UUID.class), any(UUID.class), eq(transferId), any(BigDecimal.class), any(Instant.class)))
                 .thenReturn(Mono.just(1));
-        when(walletEventStore.apply(eq(target), eq("WalletCredited"), any(), any(BigDecimal.class), any(Instant.class)))
+        when(walletEventStore.apply(eq(target), eq(WalletEventType.WALLET_CREDITED), any(), any(BigDecimal.class), any(Instant.class)))
                 .thenReturn(Mono.error(new IllegalStateException("credit failed")));
         when(reservationRepository.complete(eq(transferId), eq(ReservationStatus.CAPTURED), any(Instant.class)))
                 .thenReturn(Mono.just(1));
@@ -322,7 +322,7 @@ class WalletServiceAccountsValidatedTest {
     }
 
     private void stubSuccessfulPosting(Mono<Integer> completeResult) {
-        when(walletEventStore.apply(any(Wallet.class), anyString(), any(), any(BigDecimal.class), any(Instant.class)))
+        when(walletEventStore.apply(any(Wallet.class), any(WalletEventType.class), any(), any(BigDecimal.class), any(Instant.class)))
                 .thenReturn(Mono.empty());
         when(reservationRepository.insertActive(any(UUID.class), any(UUID.class), eq(transferId), any(BigDecimal.class), any(Instant.class)))
                 .thenReturn(Mono.just(1));
@@ -332,21 +332,21 @@ class WalletServiceAccountsValidatedTest {
 
     private void verifyNotSettled(String reason) {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-        verify(walletOutboxService).save(eq(transferId), eq("WalletTransferNotSettled"), payload.capture(), any(Instant.class));
+        verify(walletOutboxService).save(eq(transferId), eq(WalletEventType.WALLET_TRANSFER_NOT_SETTLED), payload.capture(), any(Instant.class));
         assertThat(payload.getValue()).isEqualTo(new WalletTransferOutcomeEvent(transferId, "NOT_SETTLED", reason));
-        verify(walletOutboxService, never()).save(any(UUID.class), eq("WalletTransferSettled"), any(), any(Instant.class));
+        verify(walletOutboxService, never()).save(any(UUID.class), eq(WalletEventType.WALLET_TRANSFER_SETTLED), any(), any(Instant.class));
     }
 
     private void verifySettled(Wallet source, Wallet target, BigDecimal amount) {
         String currency = "EUR";
 
         ArgumentCaptor<Object> debit = ArgumentCaptor.forClass(Object.class);
-        verify(walletEventStore).apply(eq(source), eq("WalletDebited"), debit.capture(), eq(amount.negate()), any(Instant.class));
+        verify(walletEventStore).apply(eq(source), eq(WalletEventType.WALLET_DEBITED), debit.capture(), eq(amount.negate()), any(Instant.class));
         assertThat(debit.getValue()).isEqualTo(new WalletDomainEvent(
                 transferId, source.getId(), source.getAccountId(), target.getAccountId(), amount, currency));
 
         ArgumentCaptor<Object> credit = ArgumentCaptor.forClass(Object.class);
-        verify(walletEventStore).apply(eq(target), eq("WalletCredited"), credit.capture(), eq(amount), any(Instant.class));
+        verify(walletEventStore).apply(eq(target), eq(WalletEventType.WALLET_CREDITED), credit.capture(), eq(amount), any(Instant.class));
         assertThat(credit.getValue()).isEqualTo(new WalletDomainEvent(
                 transferId, target.getId(), target.getAccountId(), source.getAccountId(), amount, currency));
 
@@ -354,15 +354,15 @@ class WalletServiceAccountsValidatedTest {
         verify(reservationRepository).complete(eq(transferId), eq(ReservationStatus.CAPTURED), any(Instant.class));
 
         ArgumentCaptor<Object> debited = ArgumentCaptor.forClass(Object.class);
-        verify(walletOutboxService).save(eq(transferId), eq("WalletDebited"), debited.capture(), any(Instant.class));
+        verify(walletOutboxService).save(eq(transferId), eq(WalletEventType.WALLET_DEBITED), debited.capture(), any(Instant.class));
         assertThat(debited.getValue()).isEqualTo(new WalletBalanceEvent(transferId, source.getId(), amount, currency));
 
         ArgumentCaptor<Object> credited = ArgumentCaptor.forClass(Object.class);
-        verify(walletOutboxService).save(eq(transferId), eq("WalletCredited"), credited.capture(), any(Instant.class));
+        verify(walletOutboxService).save(eq(transferId), eq(WalletEventType.WALLET_CREDITED), credited.capture(), any(Instant.class));
         assertThat(credited.getValue()).isEqualTo(new WalletBalanceEvent(transferId, target.getId(), amount, currency));
 
         ArgumentCaptor<Object> settled = ArgumentCaptor.forClass(Object.class);
-        verify(walletOutboxService).save(eq(transferId), eq("WalletTransferSettled"), settled.capture(), any(Instant.class));
+        verify(walletOutboxService).save(eq(transferId), eq(WalletEventType.WALLET_TRANSFER_SETTLED), settled.capture(), any(Instant.class));
         assertThat(settled.getValue()).isEqualTo(new WalletTransferOutcomeEvent(transferId, "COMPLETED", null));
     }
 }

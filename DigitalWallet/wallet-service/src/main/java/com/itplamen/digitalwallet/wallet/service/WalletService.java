@@ -8,6 +8,7 @@ import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.AccountsValidatedEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletBalanceEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletDomainEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.event.WalletRejectionReason;
 import com.itplamen.digitalwallet.wallet.event.WalletTransferOutcomeEvent;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
@@ -119,7 +120,7 @@ public class WalletService {
         String currency = CurrencyCodes.normalize(payload.currency());
         return walletEventStore.apply(
                         sourceWallet,
-                        "WalletDebited",
+                        WalletEventType.WALLET_DEBITED,
                         new WalletDomainEvent(
                                 payload.id(),
                                 sourceWallet.getId(),
@@ -132,7 +133,7 @@ public class WalletService {
                 .then(createReservation(sourceWallet.getId(), payload))
                 .flatMap(reservation -> walletEventStore.apply(
                                 targetWallet,
-                                "WalletCredited",
+                                WalletEventType.WALLET_CREDITED,
                                 new WalletDomainEvent(
                                         payload.id(),
                                         targetWallet.getId(),
@@ -143,14 +144,14 @@ public class WalletService {
                                 payload.amount(),
                                 now)
                         .then(completeReservation(reservation, ReservationStatus.CAPTURED)))
-                .then(saveBalanceEvent(payload, sourceWallet.getId(), "WalletDebited", now))
-                .then(saveBalanceEvent(payload, targetWallet.getId(), "WalletCredited", now))
-                .then(recordResult(payload.id(), "COMPLETED", null, "WalletTransferSettled"));
+                .then(saveBalanceEvent(payload, sourceWallet.getId(), WalletEventType.WALLET_DEBITED, now))
+                .then(saveBalanceEvent(payload, targetWallet.getId(), WalletEventType.WALLET_CREDITED, now))
+                .then(recordResult(payload.id(), "COMPLETED", null, WalletEventType.WALLET_TRANSFER_SETTLED));
     }
 
     private Mono<Void> recordNotSettled(UUID transferId, WalletRejectionReason reason) {
         log.warn("Transfer {} failed in wallet settlement: {}", transferId, reason);
-        return recordResult(transferId, "NOT_SETTLED", reason.name(), "WalletTransferNotSettled");
+        return recordResult(transferId, "NOT_SETTLED", reason.name(), WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
     }
 
     private Mono<Void> completeReservation(Reservation reservation, ReservationStatus status) {
@@ -161,12 +162,12 @@ public class WalletService {
                                 "Reservation was not active for payment " + reservation.getPaymentId())));
     }
 
-    private Mono<Void> recordResult(UUID transferId, String status, String reason, String eventType) {
+    private Mono<Void> recordResult(UUID transferId, String status, String reason, WalletEventType eventType) {
         Instant now = Instant.now();
         return walletOutboxService.save(transferId, eventType, new WalletTransferOutcomeEvent(transferId, status, reason), now);
     }
 
-    private Mono<Void> saveBalanceEvent(AccountsValidatedEvent payload, UUID walletId, String eventType, Instant createdAt) {
+    private Mono<Void> saveBalanceEvent(AccountsValidatedEvent payload, UUID walletId, WalletEventType eventType, Instant createdAt) {
         return walletOutboxService.save(payload.id(), eventType,
                 new WalletBalanceEvent(payload.id(), walletId, payload.amount(), CurrencyCodes.normalize(payload.currency())),
                 createdAt);

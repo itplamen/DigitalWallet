@@ -6,6 +6,7 @@ import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.DepositWalletRejectedEvent;
 import com.itplamen.digitalwallet.wallet.event.DepositWalletValidatedEvent;
 import com.itplamen.digitalwallet.wallet.event.PaymentAccountValidatedEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,14 +57,14 @@ public class DepositWalletValidationService {
         DepositWalletValidatedEvent event = new DepositWalletValidatedEvent(
                 payload.paymentId(), wallet.getId(), wallet.getAccountId(), payload.amount(), wallet.getCurrency());
 
-        return walletOutboxService.save(payload.paymentId(), "DepositWalletValidated", event, Instant.now());
+        return walletOutboxService.save(payload.paymentId(), WalletEventType.DEPOSIT_WALLET_VALIDATED, event, Instant.now());
     }
 
     private Mono<Void> reject(PaymentAccountValidatedEvent payload, String reason) {
         log.warn("Wallet validation for deposit {} failed: {}", payload.paymentId(), reason);
         return walletOutboxService.save(
                 payload.paymentId(),
-                "DepositWalletRejected",
+                WalletEventType.DEPOSIT_WALLET_REJECTED,
                 new DepositWalletRejectedEvent(payload.paymentId(), reason),
                 Instant.now());
     }

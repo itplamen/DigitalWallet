@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.wallet.service;
 
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.repository.WalletEventRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import io.r2dbc.postgresql.codec.Json;
@@ -24,7 +25,7 @@ public class WalletEventStore {
 
     public Mono<Void> apply(
             Wallet wallet,
-            String eventType,
+            WalletEventType eventType,
             Object eventPayload,
             BigDecimal balanceDelta,
             Instant occurredAt) {
@@ -38,7 +39,7 @@ public class WalletEventStore {
         UUID eventId = UUID.randomUUID();
 
         return serialize(eventPayload)
-                .flatMap(payload -> walletEventRepository.append(wallet.getId(), nextVersion, eventId, eventType, Json.of(payload), occurredAt)
+                .flatMap(payload -> walletEventRepository.append(wallet.getId(), nextVersion, eventId, eventType.getEventType(), Json.of(payload), occurredAt)
                         .flatMap(rows -> rows == 1L
                                 ? Mono.empty()
                                 : Mono.error(new IllegalStateException("Wallet event append affected " + rows + " rows"))))

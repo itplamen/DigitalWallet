@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.wallet.integration;
 
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.service.WalletEventStore;
 import com.itplamen.digitalwallet.wallet.service.WalletOutboxService;
@@ -13,7 +14,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 
 class AccountsValidatedRollbackIntegrationTest extends AbstractWalletIntegrationTest {
@@ -54,7 +54,7 @@ class AccountsValidatedRollbackIntegrationTest extends AbstractWalletIntegration
     void rollsBackBalancesEventsReservationAndOutboxWhenTheLastOutboxMessageFails() {
         Wallet source = createWallet(sourceAccountId, "EUR", "100");
         Wallet target = createWallet(targetAccountId, "EUR", "5");
-        failOutboxFor("WalletTransferSettled", "outbox failed");
+        failOutboxFor(WalletEventType.WALLET_TRANSFER_SETTLED, "outbox failed");
 
         assertThatThrownBy(this::process).isInstanceOf(IllegalStateException.class).hasMessage("outbox failed");
 
@@ -65,7 +65,7 @@ class AccountsValidatedRollbackIntegrationTest extends AbstractWalletIntegration
     void settlesOnRetryAfterARolledBackAttempt() {
         Wallet source = createWallet(sourceAccountId, "EUR", "100");
         Wallet target = createWallet(targetAccountId, "EUR", "5");
-        failOutboxFor("WalletTransferSettled", "outbox failed");
+        failOutboxFor(WalletEventType.WALLET_TRANSFER_SETTLED, "outbox failed");
         assertThatThrownBy(this::process).hasMessage("outbox failed");
         Mockito.reset(walletOutboxService);
 
@@ -89,14 +89,14 @@ class AccountsValidatedRollbackIntegrationTest extends AbstractWalletIntegration
             return wallet.getId().equals(failingWallet.getId())
                     ? Mono.error(new IllegalStateException(message))
                     : invocation.callRealMethod();
-        }).when(walletEventStore).apply(any(), anyString(), any(), any(), any());
+        }).when(walletEventStore).apply(any(), any(), any(), any(), any());
     }
 
-    private void failOutboxFor(String eventType, String message) {
+    private void failOutboxFor(WalletEventType eventType, String message) {
         doAnswer(invocation -> eventType.equals(invocation.getArgument(1))
                 ? Mono.error(new IllegalStateException(message))
                 : invocation.callRealMethod())
-                .when(walletOutboxService).save(any(), anyString(), any(), any());
+                .when(walletOutboxService).save(any(), any(), any(), any());
     }
 
     private void assertNothingPersisted(Wallet source, String sourceBalance, Wallet target, String targetBalance) {

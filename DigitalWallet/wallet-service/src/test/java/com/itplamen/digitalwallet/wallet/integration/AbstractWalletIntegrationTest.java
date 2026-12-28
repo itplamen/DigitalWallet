@@ -5,6 +5,7 @@ import com.itplamen.digitalwallet.platform.inbox.repository.InboxMessageReposito
 import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageRepository;
 import com.itplamen.digitalwallet.wallet.TestcontainersConfiguration;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.entity.WalletEvent;
@@ -79,9 +80,9 @@ abstract class AbstractWalletIntegrationTest {
                 .block();
     }
 
-    protected List<OutboxMessage> outboxMessagesFor(UUID transferId, String eventType) {
+    protected List<OutboxMessage> outboxMessagesFor(UUID transferId, WalletEventType eventType) {
         return outboxMessagesFor(transferId).stream()
-                .filter(message -> message.getEventType().equals(eventType))
+                .filter(message -> message.getEventType().equals(eventType.getEventType()))
                 .toList();
     }
 

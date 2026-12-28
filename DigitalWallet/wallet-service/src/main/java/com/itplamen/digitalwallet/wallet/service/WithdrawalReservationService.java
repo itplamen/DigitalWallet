@@ -6,6 +6,7 @@ import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.FundsReservationFailedEvent;
 import com.itplamen.digitalwallet.wallet.event.FundsReservedEvent;
 import com.itplamen.digitalwallet.wallet.event.PaymentAccountValidatedEvent;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
@@ -73,7 +74,7 @@ public class WithdrawalReservationService {
         log.warn("Funds reservation for payment {} failed: {}", payload.paymentId(), reason);
         return walletOutboxService.save(
                 payload.paymentId(),
-                "FundsReservationFailed",
+                WalletEventType.FUNDS_RESERVATION_FAILED,
                 new FundsReservationFailedEvent(payload.paymentId(), reason),
                 Instant.now());
     }
@@ -83,10 +84,10 @@ public class WithdrawalReservationService {
         FundsReservedEvent event = new FundsReservedEvent(
                 payload.paymentId(), wallet.getId(), wallet.getAccountId(), payload.amount(), currency);
 
-        return walletEventStore.apply(wallet, "FundsReserved", event, payload.amount().negate(), now)
+        return walletEventStore.apply(wallet, WalletEventType.FUNDS_RESERVED, event, payload.amount().negate(), now)
                 .then(reservationRepository.insertActive(
                         UUID.randomUUID(), wallet.getId(), payload.paymentId(), payload.amount(), now))
-                .then(walletOutboxService.save(payload.paymentId(), "FundsReserved", event, now));
+                .then(walletOutboxService.save(payload.paymentId(), WalletEventType.FUNDS_RESERVED, event, now));
     }
 
     private void validate(PaymentAccountValidatedEvent payload) {

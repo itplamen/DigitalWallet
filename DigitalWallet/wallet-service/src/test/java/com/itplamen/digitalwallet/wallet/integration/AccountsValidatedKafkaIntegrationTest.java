@@ -2,6 +2,7 @@ package com.itplamen.digitalwallet.wallet.integration;
 
 import com.itplamen.digitalwallet.platform.messaging.header.EventHeaders;
 import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
+import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
@@ -101,16 +102,16 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
 
         publishAccountsValidated(eventId, "25.50");
 
-        awaitOutboxMessage("WalletTransferSettled");
+        awaitOutboxMessage(WalletEventType.WALLET_TRANSFER_SETTLED);
         assertThat(reload(source).getBalance()).isEqualByComparingTo("74.50");
         assertThat(reload(target).getBalance()).isEqualByComparingTo("30.50");
-        assertThat(walletEvents(source)).singleElement().satisfies(event -> assertThat(event.getEventType()).isEqualTo("WalletDebited"));
-        assertThat(walletEvents(target)).singleElement().satisfies(event -> assertThat(event.getEventType()).isEqualTo("WalletCredited"));
+        assertThat(walletEvents(source)).singleElement().satisfies(event -> assertThat(event.getEventType()).isEqualTo(WalletEventType.WALLET_DEBITED.getEventType()));
+        assertThat(walletEvents(target)).singleElement().satisfies(event -> assertThat(event.getEventType()).isEqualTo(WalletEventType.WALLET_CREDITED.getEventType()));
         Reservation reservation = reservationFor(transferId);
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CAPTURED);
         assertThat(reservation.getWalletId()).isEqualTo(source.getId());
-        assertThat(outboxMessagesFor(transferId, "WalletDebited")).hasSize(1);
-        assertThat(outboxMessagesFor(transferId, "WalletCredited")).hasSize(1);
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_DEBITED)).hasSize(1);
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_CREDITED)).hasSize(1);
     }
 
     @Test
@@ -120,7 +121,7 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
 
         publishAccountsValidated(eventId, "25.50");
 
-        for (String eventType : List.of("WalletDebited", "WalletCredited", "WalletTransferSettled")) {
+        for (WalletEventType eventType : List.of(WalletEventType.WALLET_DEBITED, WalletEventType.WALLET_CREDITED, WalletEventType.WALLET_TRANSFER_SETTLED)) {
             OutboxMessage stored = awaitOutboxMessage(eventType);
             await().atMost(TIMEOUT).untilAsserted(() ->
                     assertThat(outboxMessagesFor(transferId, eventType).getFirst().getPublishedAt()).isNotNull());
@@ -129,17 +130,17 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
             assertThat(headerValue(published, EventHeaders.EVENT_ID)).isEqualTo(stored.getId().toString());
         }
 
-        JsonNode debited = json(awaitPublished("WalletDebited").value());
+        JsonNode debited = json(awaitPublished(WalletEventType.WALLET_DEBITED).value());
         assertThat(debited.get("transferId").asString()).isEqualTo(transferId.toString());
         assertThat(debited.get("walletId").asString()).isEqualTo(source.getId().toString());
         assertThat(debited.get("amount").decimalValue()).isEqualByComparingTo("25.50");
         assertThat(debited.get("currency").asString()).isEqualTo("EUR");
 
-        JsonNode credited = json(awaitPublished("WalletCredited").value());
+        JsonNode credited = json(awaitPublished(WalletEventType.WALLET_CREDITED).value());
         assertThat(credited.get("walletId").asString()).isEqualTo(target.getId().toString());
         assertThat(credited.get("amount").decimalValue()).isEqualByComparingTo("25.50");
 
-        JsonNode settled = json(awaitPublished("WalletTransferSettled").value());
+        JsonNode settled = json(awaitPublished(WalletEventType.WALLET_TRANSFER_SETTLED).value());
         assertThat(settled.get("transferId").asString()).isEqualTo(transferId.toString());
         assertThat(settled.get("status").asString()).isEqualTo("COMPLETED");
     }
@@ -151,8 +152,8 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
 
         publishAccountsValidated(eventId, "25.50");
 
-        awaitOutboxMessage("WalletTransferNotSettled");
-        ConsumerRecord<String, String> published = awaitPublished("WalletTransferNotSettled");
+        awaitOutboxMessage(WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
+        ConsumerRecord<String, String> published = awaitPublished(WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
         JsonNode outcome = json(published.value());
         assertThat(published.key()).isEqualTo(transferId.toString());
         assertThat(outcome.get("status").asString()).isEqualTo("NOT_SETTLED");
@@ -160,8 +161,8 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         assertThat(reload(source).getBalance()).isEqualByComparingTo("10");
         assertThat(reload(target).getBalance()).isEqualByComparingTo("5");
         assertThat(walletEvents(source)).isEmpty();
-        assertThat(outboxMessagesFor(transferId, "WalletDebited")).isEmpty();
-        assertThat(outboxMessagesFor(transferId, "WalletCredited")).isEmpty();
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_DEBITED)).isEmpty();
+        assertThat(outboxMessagesFor(transferId, WalletEventType.WALLET_CREDITED)).isEmpty();
     }
 
     @Test
@@ -169,7 +170,7 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         Wallet source = createWallet(sourceAccountId, "EUR", "100");
         Wallet target = createWallet(targetAccountId, "EUR", "5");
         publishAccountsValidated(eventId, "25.50");
-        awaitOutboxMessage("WalletTransferSettled");
+        awaitOutboxMessage(WalletEventType.WALLET_TRANSFER_SETTLED);
 
         publishAccountsValidated(eventId, "25.50");
 
@@ -214,12 +215,12 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         kafkaTemplate.send(record).join();
     }
 
-    private OutboxMessage awaitOutboxMessage(String eventType) {
+    private OutboxMessage awaitOutboxMessage(WalletEventType eventType) {
         await().atMost(TIMEOUT).until(() -> !outboxMessagesFor(transferId, eventType).isEmpty());
         return outboxMessagesFor(transferId, eventType).getFirst();
     }
 
-    private ConsumerRecord<String, String> awaitPublished(String eventType) {
+    private ConsumerRecord<String, String> awaitPublished(WalletEventType eventType) {
         await().atMost(TIMEOUT).until(() -> {
             walletEventsConsumer.poll(Duration.ofMillis(500)).forEach(publishedRecords::add);
             return findPublished(eventType) != null;
@@ -227,10 +228,10 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         return findPublished(eventType);
     }
 
-    private ConsumerRecord<String, String> findPublished(String eventType) {
+    private ConsumerRecord<String, String> findPublished(WalletEventType eventType) {
         return publishedRecords.stream()
                 .filter(record -> transferId.toString().equals(record.key()))
-                .filter(record -> eventType.equals(headerValue(record, EventHeaders.EVENT_TYPE)))
+                .filter(record -> eventType.getEventType().equals(headerValue(record, EventHeaders.EVENT_TYPE)))
                 .findFirst()
                 .orElse(null);
     }
