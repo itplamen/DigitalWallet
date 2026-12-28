@@ -1,4 +1,4 @@
-package com.itplamen.digitalwallet.queryservice;
+package com.itplamen.digitalwallet.queryservice.integration;
 
 import com.itplamen.digitalwallet.platform.messaging.header.EventHeaders;
 import org.apache.kafka.clients.producer.ProducerRecord;

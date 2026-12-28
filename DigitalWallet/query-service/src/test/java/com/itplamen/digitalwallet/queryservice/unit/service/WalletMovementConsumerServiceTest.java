@@ -1,12 +1,9 @@
 package com.itplamen.digitalwallet.queryservice.unit.service;
 
 import com.itplamen.digitalwallet.contracts.wallet.WalletMovementEvent;
-import com.itplamen.digitalwallet.queryservice.entity.TransactionHistory;
-import com.itplamen.digitalwallet.queryservice.entity.TransactionType;
-import com.itplamen.digitalwallet.queryservice.mapper.TransactionHistoryMapper;
-import com.itplamen.digitalwallet.queryservice.repository.TransactionHistoryRepository;
 import com.itplamen.digitalwallet.queryservice.service.InboxMessageProcessor;
-import com.itplamen.digitalwallet.queryservice.service.WalletBalanceViewProjector;
+import com.itplamen.digitalwallet.queryservice.projector.TransactionHistoryProjector;
+import com.itplamen.digitalwallet.queryservice.projector.WalletBalanceViewProjector;
 import com.itplamen.digitalwallet.queryservice.service.WalletMovementConsumerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,11 +30,10 @@ class WalletMovementConsumerServiceTest {
     @Mock
     private InboxMessageProcessor inboxMessageProcessor;
     @Mock
-    private WalletBalanceViewProjector walletBalanceViewProjector;
+    private TransactionHistoryProjector transactionHistoryProjector;
     @Mock
-    private TransactionHistoryRepository transactionHistoryRepository;
+    private WalletBalanceViewProjector walletBalanceViewProjector;
 
-    private final TransactionHistoryMapper mapper = new TransactionHistoryMapper();
     private final UUID eventId = UUID.randomUUID();
     private final WalletMovementEvent event = new WalletMovementEvent(
             UUID.randomUUID(), null, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
@@ -47,46 +43,41 @@ class WalletMovementConsumerServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new WalletMovementConsumerService(inboxMessageProcessor, walletBalanceViewProjector, transactionHistoryRepository, mapper);
+        service = new WalletMovementConsumerService(inboxMessageProcessor, transactionHistoryProjector, walletBalanceViewProjector);
         when(inboxMessageProcessor.process(eq(eventId), any(), any())).thenAnswer(invocation ->
                 invocation.<Supplier<Mono<?>>>getArgument(2).get());
     }
 
     @Test
-    void recordsAnOutgoingTransactionAndAppliesTheBalanceForADebit() {
-        stubProjection();
+    void projectsTheHistoryAndTheBalanceForADebitInsideTheInbox() {
+        when(transactionHistoryProjector.debited(eventId, event)).thenReturn(Mono.empty());
+        when(walletBalanceViewProjector.apply(eq(event), any(Instant.class))).thenReturn(Mono.empty());
 
         StepVerifier.create(service.handleDebited(eventId, event)).verifyComplete();
 
         verify(inboxMessageProcessor).process(eq(eventId), eq("query-wallet-debited"), any());
-        verify(transactionHistoryRepository).save(org.mockito.ArgumentMatchers.<TransactionHistory>argThat(history ->
-                history.getId().equals(eventId) && history.getType() == TransactionType.P2P_OUT));
+        verify(transactionHistoryProjector).debited(eventId, event);
         verify(walletBalanceViewProjector).apply(eq(event), any(Instant.class));
     }
 
     @Test
-    void recordsAnIncomingTransactionAndAppliesTheBalanceForACredit() {
-        stubProjection();
+    void projectsTheHistoryAndTheBalanceForACreditInsideTheInbox() {
+        when(transactionHistoryProjector.credited(eventId, event)).thenReturn(Mono.empty());
+        when(walletBalanceViewProjector.apply(eq(event), any(Instant.class))).thenReturn(Mono.empty());
 
         StepVerifier.create(service.handleCredited(eventId, event)).verifyComplete();
 
         verify(inboxMessageProcessor).process(eq(eventId), eq("query-wallet-credited"), any());
-        verify(transactionHistoryRepository).save(org.mockito.ArgumentMatchers.<TransactionHistory>argThat(history ->
-                history.getId().equals(eventId) && history.getType() == TransactionType.P2P_IN));
+        verify(transactionHistoryProjector).credited(eventId, event);
         verify(walletBalanceViewProjector).apply(eq(event), any(Instant.class));
     }
 
     @Test
-    void doesNotApplyTheBalanceWhenSavingTheHistoryFails() {
-        when(transactionHistoryRepository.save(any(TransactionHistory.class))).thenReturn(Mono.error(new IllegalStateException("mongo down")));
+    void doesNotApplyTheBalanceWhenProjectingTheHistoryFails() {
+        when(transactionHistoryProjector.credited(eventId, event)).thenReturn(Mono.error(new IllegalStateException("mongo down")));
 
         StepVerifier.create(service.handleCredited(eventId, event)).expectErrorMessage("mongo down").verify();
 
         verify(walletBalanceViewProjector, never()).apply(any(), any());
-    }
-
-    private void stubProjection() {
-        when(transactionHistoryRepository.save(any(TransactionHistory.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(walletBalanceViewProjector.apply(any(), any())).thenReturn(Mono.empty());
     }
 }

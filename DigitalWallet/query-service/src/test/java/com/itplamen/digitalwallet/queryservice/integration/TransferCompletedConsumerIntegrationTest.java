@@ -1,5 +1,6 @@
-package com.itplamen.digitalwallet.queryservice;
+package com.itplamen.digitalwallet.queryservice.integration;
 
+import com.itplamen.digitalwallet.queryservice.TestcontainersConfiguration;
 import com.itplamen.digitalwallet.platform.messaging.header.EventHeaders;
 import com.itplamen.digitalwallet.queryservice.entity.InboxMessage;
 import com.itplamen.digitalwallet.queryservice.entity.OperationKind;

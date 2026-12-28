@@ -4,7 +4,7 @@ import com.itplamen.digitalwallet.contracts.transfer.TransferCompletedEvent;
 import com.itplamen.digitalwallet.contracts.transfer.TransferFailedEvent;
 import com.itplamen.digitalwallet.contracts.transfer.TransferRequestedEvent;
 import com.itplamen.digitalwallet.queryservice.service.InboxMessageProcessor;
-import com.itplamen.digitalwallet.queryservice.service.OperationStatusUpdater;
+import com.itplamen.digitalwallet.queryservice.projector.OperationStatusProjector;
 import com.itplamen.digitalwallet.queryservice.service.TransferConsumerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +33,7 @@ class TransferConsumerServiceTest {
     @Mock
     private InboxMessageProcessor inboxMessageProcessor;
     @Mock
-    private OperationStatusUpdater operationStatusUpdater;
+    private OperationStatusProjector operationStatusProjector;
 
     private final UUID eventId = UUID.randomUUID();
     private final UUID transferId = UUID.randomUUID();
@@ -48,46 +48,46 @@ class TransferConsumerServiceTest {
 
     @Test
     void projectsARequestedTransferAsPendingInsideTheInbox() {
-        when(operationStatusUpdater.requested(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class)))
+        when(operationStatusProjector.requested(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class)))
                 .thenReturn(Mono.empty());
 
-        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusUpdater)
+        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusProjector)
                 .handleRequested(eventId, new TransferRequestedEvent(transferId, sourceAccountId, targetAccountId, AMOUNT, "EUR"))).verifyComplete();
 
         verify(inboxMessageProcessor).process(eq(eventId), eq("query-transfer-requested"), any());
-        verify(operationStatusUpdater).requested(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class));
+        verify(operationStatusProjector).requested(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class));
     }
 
     @Test
     void projectsACompletedTransferInsideTheInbox() {
-        when(operationStatusUpdater.completed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class)))
+        when(operationStatusProjector.completed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class)))
                 .thenReturn(Mono.empty());
 
-        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusUpdater)
+        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusProjector)
                 .handleCompleted(eventId, new TransferCompletedEvent(transferId, sourceAccountId, targetAccountId, AMOUNT, "EUR"))).verifyComplete();
 
         verify(inboxMessageProcessor).process(eq(eventId), eq("query-transfer-completed"), any());
-        verify(operationStatusUpdater).completed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class));
-        verify(operationStatusUpdater, never()).failed(any(), any(), any(), any(), any(), any(), any());
+        verify(operationStatusProjector).completed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), any(Instant.class));
+        verify(operationStatusProjector, never()).failed(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void projectsAFailedTransferWithItsReasonInsideTheInbox() {
-        when(operationStatusUpdater.failed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), eq("INSUFFICIENT_FUNDS"), any(Instant.class)))
+        when(operationStatusProjector.failed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), eq("INSUFFICIENT_FUNDS"), any(Instant.class)))
                 .thenReturn(Mono.empty());
 
-        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusUpdater)
+        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusProjector)
                 .handleFailed(eventId, new TransferFailedEvent(transferId, sourceAccountId, targetAccountId, AMOUNT, "EUR", "INSUFFICIENT_FUNDS"))).verifyComplete();
 
         verify(inboxMessageProcessor).process(eq(eventId), eq("query-transfer-failed"), any());
-        verify(operationStatusUpdater).failed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), eq("INSUFFICIENT_FUNDS"), any(Instant.class));
+        verify(operationStatusProjector).failed(eq(transferId), eq(sourceAccountId), eq(targetAccountId), eq(AMOUNT), eq("EUR"), eq("INSUFFICIENT_FUNDS"), any(Instant.class));
     }
 
     @Test
     void propagatesAProjectionFailureSoTheInboxTransactionRollsBack() {
-        when(operationStatusUpdater.completed(any(), any(), any(), any(), any(), any())).thenReturn(Mono.error(new IllegalStateException("mongo down")));
+        when(operationStatusProjector.completed(any(), any(), any(), any(), any(), any())).thenReturn(Mono.error(new IllegalStateException("mongo down")));
 
-        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusUpdater)
+        StepVerifier.create(new TransferConsumerService(inboxMessageProcessor, operationStatusProjector)
                 .handleCompleted(eventId, new TransferCompletedEvent(transferId, sourceAccountId, targetAccountId, AMOUNT, "EUR")))
                 .expectErrorMessage("mongo down").verify();
     }

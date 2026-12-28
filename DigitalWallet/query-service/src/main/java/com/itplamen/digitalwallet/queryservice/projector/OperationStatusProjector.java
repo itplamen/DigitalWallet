@@ -1,4 +1,4 @@
-package com.itplamen.digitalwallet.queryservice.service;
+package com.itplamen.digitalwallet.queryservice.projector;
 
 import com.itplamen.digitalwallet.queryservice.entity.OperationKind;
 import com.itplamen.digitalwallet.queryservice.entity.OperationState;
@@ -17,7 +17,7 @@ import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
-public class OperationStatusUpdater {
+public class OperationStatusProjector {
 
     private final ReactiveMongoTemplate mongoTemplate;
 

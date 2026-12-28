@@ -1,9 +1,8 @@
 package com.itplamen.digitalwallet.queryservice.service;
 
 import com.itplamen.digitalwallet.contracts.wallet.WalletMovementEvent;
-import com.itplamen.digitalwallet.queryservice.entity.TransactionHistory;
-import com.itplamen.digitalwallet.queryservice.mapper.TransactionHistoryMapper;
-import com.itplamen.digitalwallet.queryservice.repository.TransactionHistoryRepository;
+import com.itplamen.digitalwallet.queryservice.projector.TransactionHistoryProjector;
+import com.itplamen.digitalwallet.queryservice.projector.WalletBalanceViewProjector;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -19,24 +18,18 @@ public class WalletMovementConsumerService {
     private static final String CREDITED_CONSUMER = "query-wallet-credited";
 
     private final InboxMessageProcessor inboxMessageProcessor;
+    private final TransactionHistoryProjector transactionHistoryProjector;
     private final WalletBalanceViewProjector walletBalanceViewProjector;
-    private final TransactionHistoryRepository transactionHistoryRepository;
-    private final TransactionHistoryMapper transactionHistoryMapper;
 
     public Mono<Void> handleDebited(UUID eventId, WalletMovementEvent event) {
-        return inboxMessageProcessor.process(eventId, DEBITED_CONSUMER, () ->
-                        project(event, transactionHistoryMapper.toDebit(eventId, event)))
+        return inboxMessageProcessor.process(eventId, DEBITED_CONSUMER, () -> transactionHistoryProjector.debited(eventId, event)
+                        .then(Mono.defer(() -> walletBalanceViewProjector.apply(event, Instant.now()))))
                 .then();
     }
 
     public Mono<Void> handleCredited(UUID eventId, WalletMovementEvent event) {
-        return inboxMessageProcessor.process(eventId, CREDITED_CONSUMER, () ->
-                        project(event, transactionHistoryMapper.toCredit(eventId, event)))
+        return inboxMessageProcessor.process(eventId, CREDITED_CONSUMER, () -> transactionHistoryProjector.credited(eventId, event)
+                        .then(Mono.defer(() -> walletBalanceViewProjector.apply(event, Instant.now()))))
                 .then();
-    }
-
-    private Mono<Void> project(WalletMovementEvent event, TransactionHistory history) {
-        return transactionHistoryRepository.save(history)
-                .then(Mono.defer(() -> walletBalanceViewProjector.apply(event, Instant.now())));
     }
 }

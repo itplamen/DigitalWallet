@@ -1,4 +1,4 @@
-package com.itplamen.digitalwallet.queryservice.service;
+package com.itplamen.digitalwallet.queryservice.projector;
 
 import com.itplamen.digitalwallet.contracts.wallet.WalletMovementEvent;
 import com.itplamen.digitalwallet.queryservice.entity.WalletBalanceView;
