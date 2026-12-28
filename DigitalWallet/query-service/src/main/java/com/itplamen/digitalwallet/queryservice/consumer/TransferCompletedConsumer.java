@@ -1,8 +1,9 @@
 package com.itplamen.digitalwallet.queryservice.consumer;
 
-import com.itplamen.digitalwallet.platform.messaging.consumer.EventConsumer;
 import com.itplamen.digitalwallet.contracts.transfer.TransferCompletedEvent;
-import com.itplamen.digitalwallet.queryservice.service.TransferCompletedConsumerService;
+import com.itplamen.digitalwallet.contracts.transfer.TransferEventType;
+import com.itplamen.digitalwallet.platform.messaging.consumer.EventConsumer;
+import com.itplamen.digitalwallet.queryservice.service.TransferConsumerService;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -15,18 +16,16 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TransferCompletedConsumer extends EventConsumer<TransferCompletedEvent> {
 
-    private static final String TRANSFER_COMPLETED = "TransferCompleted";
+    private final TransferConsumerService consumerService;
 
-    private final TransferCompletedConsumerService transferCompletedConsumerService;
-
-    @KafkaListener(topics = "transfer-events", groupId = "query-service-group")
+    @KafkaListener(topics = "transfer-events", groupId = "query-service-transfer-completed-group")
     public Mono<Void> consume(ConsumerRecord<String, String> record) {
         return process(record);
     }
 
     @Override
     protected String eventType() {
-        return TRANSFER_COMPLETED;
+        return TransferEventType.TRANSFER_COMPLETED.getEventType();
     }
 
     @Override
@@ -36,6 +35,6 @@ public class TransferCompletedConsumer extends EventConsumer<TransferCompletedEv
 
     @Override
     protected Mono<Void> handle(UUID eventId, TransferCompletedEvent event) {
-        return transferCompletedConsumerService.handle(eventId, event);
+        return consumerService.handleCompleted(eventId, event);
     }
 }
