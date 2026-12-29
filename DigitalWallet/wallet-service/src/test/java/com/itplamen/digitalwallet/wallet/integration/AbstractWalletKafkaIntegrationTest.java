@@ -70,8 +70,12 @@ abstract class AbstractWalletKafkaIntegrationTest extends AbstractWalletIntegrat
     }
 
     protected void publishAccountEvent(String eventType, UUID key, UUID eventId, Object payload) {
+        publishEvent(ACCOUNT_EVENTS_TOPIC, eventType, key, eventId, payload);
+    }
+
+    protected void publishEvent(String topic, String eventType, UUID key, UUID eventId, Object payload) {
         ProducerRecord<String, String> record = new ProducerRecord<>(
-                ACCOUNT_EVENTS_TOPIC, key.toString(), objectMapper.writeValueAsString(payload));
+                topic, key.toString(), objectMapper.writeValueAsString(payload));
         record.headers().add(EventHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
         record.headers().add(EventHeaders.EVENT_ID, eventId.toString().getBytes(StandardCharsets.UTF_8));
         kafkaTemplate.send(record).join();
