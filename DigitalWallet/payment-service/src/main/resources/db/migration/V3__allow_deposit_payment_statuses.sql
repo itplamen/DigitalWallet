@@ -1,0 +1,4 @@
+ALTER TABLE payments DROP CONSTRAINT chk_payments_status;
+
+ALTER TABLE payments ADD CONSTRAINT chk_payments_status
+    CHECK (status IN ('PENDING', 'WALLET_VALIDATED', 'CHARGED', 'FUNDS_RESERVED', 'COMPLETED', 'FAILED', 'REFUNDED'));
