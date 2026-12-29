@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.account.consumer;
 
-import com.itplamen.digitalwallet.account.event.DepositRequestedEvent;
+import com.itplamen.digitalwallet.contracts.payment.DepositRequestedEvent;
+import com.itplamen.digitalwallet.contracts.payment.PaymentEventType;
 import com.itplamen.digitalwallet.account.service.DepositRequestConsumerService;
 import com.itplamen.digitalwallet.platform.messaging.consumer.EventConsumer;
 import lombok.RequiredArgsConstructor;
@@ -15,8 +16,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DepositRequestedConsumer extends EventConsumer<DepositRequestedEvent> {
 
-    private static final String DEPOSIT_REQUESTED = "DepositRequested";
-
     private final DepositRequestConsumerService depositRequestConsumerService;
 
     @KafkaListener(topics = "payment-events", groupId = "account-service-deposit-group")
@@ -26,7 +25,7 @@ public class DepositRequestedConsumer extends EventConsumer<DepositRequestedEven
 
     @Override
     protected String eventType() {
-        return DEPOSIT_REQUESTED;
+        return PaymentEventType.DEPOSIT_REQUESTED.getEventType();
     }
 
     @Override

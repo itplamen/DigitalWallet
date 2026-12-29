@@ -5,7 +5,7 @@ import com.itplamen.digitalwallet.account.event.AccountAggregateType;
 import com.itplamen.digitalwallet.account.event.AccountCreatedEvent;
 import com.itplamen.digitalwallet.account.event.AccountEventType;
 import com.itplamen.digitalwallet.account.event.AccountsRejectedEvent;
-import com.itplamen.digitalwallet.account.event.DepositRequestedEvent;
+import com.itplamen.digitalwallet.contracts.payment.DepositRequestedEvent;
 import com.itplamen.digitalwallet.account.event.PaymentAccountRejectedEvent;
 import com.itplamen.digitalwallet.account.event.PaymentAccountValidatedEvent;
 import com.itplamen.digitalwallet.contracts.transfer.TransferRequestedEvent;

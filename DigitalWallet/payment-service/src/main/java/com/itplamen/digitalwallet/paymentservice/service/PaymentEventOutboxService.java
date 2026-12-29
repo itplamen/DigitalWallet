@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.paymentservice.service;
 
+import com.itplamen.digitalwallet.contracts.payment.DepositRequestedEvent;
 import com.itplamen.digitalwallet.contracts.payment.PaymentEventType;
 import com.itplamen.digitalwallet.contracts.payment.WithdrawalCompletedEvent;
 import com.itplamen.digitalwallet.contracts.payment.WithdrawalFailedEvent;
@@ -27,7 +28,8 @@ public class PaymentEventOutboxService {
     }
 
     public Mono<Void> saveDepositRequested(Payment payment) {
-        return save(payment, "DepositRequested", payment);
+        return save(payment, PaymentEventType.DEPOSIT_REQUESTED.getEventType(), new DepositRequestedEvent(
+                payment.getId(), payment.getAccountId(), payment.getAmount(), payment.getCurrency()));
     }
 
     public Mono<Void> saveDepositConfirmed(Payment payment) {

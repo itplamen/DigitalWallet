@@ -2,6 +2,7 @@ package com.itplamen.digitalwallet.contracts.payment;
 
 public enum PaymentEventType {
 
+    DEPOSIT_REQUESTED("DepositRequested"),
     WITHDRAWAL_REQUESTED("WithdrawalRequested"),
     WITHDRAWAL_COMPLETED("WithdrawalCompleted"),
     WITHDRAWAL_FAILED("WithdrawalFailed");
