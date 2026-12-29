@@ -7,6 +7,7 @@ import com.itplamen.digitalwallet.wallet.event.FundsReservationFailedEvent;
 import com.itplamen.digitalwallet.wallet.event.FundsReservedEvent;
 import com.itplamen.digitalwallet.wallet.event.PaymentAccountValidatedEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletEventType;
+import com.itplamen.digitalwallet.wallet.event.WalletMovementEvents;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
@@ -87,7 +88,8 @@ public class WithdrawalReservationService {
         return walletEventStore.apply(wallet, WalletEventType.FUNDS_RESERVED, event, payload.amount().negate(), now)
                 .then(reservationRepository.insertActive(
                         UUID.randomUUID(), wallet.getId(), payload.paymentId(), payload.amount(), now))
-                .then(walletOutboxService.save(payload.paymentId(), WalletEventType.FUNDS_RESERVED, event, now));
+                .then(walletOutboxService.save(payload.paymentId(), WalletEventType.FUNDS_RESERVED,
+                        WalletMovementEvents.funds(payload.paymentId(), wallet, payload.amount(), payload.amount().negate(), now), now));
     }
 
     private void validate(PaymentAccountValidatedEvent payload) {

@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.wallet.event;
 
+import com.itplamen.digitalwallet.contracts.wallet.WalletFundsEvent;
 import com.itplamen.digitalwallet.contracts.wallet.WalletMovementEvent;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 
@@ -20,11 +21,21 @@ public final class WalletMovementEvents {
         return movement(null, paymentId, wallet, null, amount, amount, occurredAt);
     }
 
+    public static WalletFundsEvent funds(UUID paymentId, Wallet wallet, BigDecimal amount, BigDecimal balanceDelta, Instant occurredAt) {
+        return new WalletFundsEvent(
+                paymentId,
+                wallet.getId(),
+                wallet.getAccountId(),
+                amount,
+                wallet.getCurrency(),
+                nextVersion(wallet),
+                wallet.getBalance().add(balanceDelta),
+                occurredAt);
+    }
+
     private static WalletMovementEvent movement(
             UUID transferId, UUID paymentId, Wallet wallet, UUID counterpartyAccountId,
             BigDecimal amount, BigDecimal balanceDelta, Instant occurredAt) {
-        long currentVersion = wallet.getVersion() == null ? 0 : wallet.getVersion();
-
         return new WalletMovementEvent(
                 transferId,
                 paymentId,
@@ -33,8 +44,12 @@ public final class WalletMovementEvents {
                 counterpartyAccountId,
                 amount,
                 wallet.getCurrency(),
-                currentVersion + 1,
+                nextVersion(wallet),
                 wallet.getBalance().add(balanceDelta),
                 occurredAt);
+    }
+
+    private static long nextVersion(Wallet wallet) {
+        return wallet.getVersion() == null ? 1 : wallet.getVersion() + 1;
     }
 }

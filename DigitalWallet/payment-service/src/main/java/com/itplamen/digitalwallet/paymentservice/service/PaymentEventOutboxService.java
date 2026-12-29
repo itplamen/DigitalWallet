@@ -1,13 +1,15 @@
 package com.itplamen.digitalwallet.paymentservice.service;
 
+import com.itplamen.digitalwallet.contracts.payment.PaymentEventType;
+import com.itplamen.digitalwallet.contracts.payment.WithdrawalCompletedEvent;
+import com.itplamen.digitalwallet.contracts.payment.WithdrawalFailedEvent;
+import com.itplamen.digitalwallet.contracts.payment.WithdrawalRequestedEvent;
 import com.itplamen.digitalwallet.paymentservice.entity.Payment;
 import com.itplamen.digitalwallet.paymentservice.event.DepositCompletedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.DepositConfirmedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.DepositFailedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.PayoutFailedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.PayoutSucceededEvent;
-import com.itplamen.digitalwallet.paymentservice.event.WithdrawalCompletedEvent;
-import com.itplamen.digitalwallet.paymentservice.event.WithdrawalFailedEvent;
 import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,8 @@ public class PaymentEventOutboxService {
     private final OutboxMessageWriter outboxMessageWriter;
 
     public Mono<Void> saveWithdrawalRequested(Payment payment) {
-        return save(payment, "WithdrawalRequested", payment);
+        return save(payment, PaymentEventType.WITHDRAWAL_REQUESTED.getEventType(), new WithdrawalRequestedEvent(
+                payment.getId(), payment.getAccountId(), payment.getAmount(), payment.getCurrency()));
     }
 
     public Mono<Void> saveDepositRequested(Payment payment) {
@@ -53,12 +56,12 @@ public class PaymentEventOutboxService {
     }
 
     public Mono<Void> saveWithdrawalCompleted(Payment payment) {
-        return save(payment, "WithdrawalCompleted", new WithdrawalCompletedEvent(
+        return save(payment, PaymentEventType.WITHDRAWAL_COMPLETED.getEventType(), new WithdrawalCompletedEvent(
                 payment.getId(), payment.getAccountId(), payment.getAmount(), payment.getCurrency()));
     }
 
     public Mono<Void> saveWithdrawalFailed(Payment payment) {
-        return save(payment, "WithdrawalFailed", new WithdrawalFailedEvent(
+        return save(payment, PaymentEventType.WITHDRAWAL_FAILED.getEventType(), new WithdrawalFailedEvent(
                 payment.getId(), payment.getAccountId(), payment.getAmount(), payment.getCurrency(), payment.getReason()));
     }
 

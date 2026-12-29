@@ -7,6 +7,7 @@ import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.event.FundsCapturedEvent;
 import com.itplamen.digitalwallet.wallet.event.PayoutSucceededEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletEventType;
+import com.itplamen.digitalwallet.wallet.event.WalletMovementEvents;
 import com.itplamen.digitalwallet.wallet.repository.ReservationRepository;
 import com.itplamen.digitalwallet.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
@@ -58,6 +59,7 @@ public class FundsCaptureService {
                         ? Mono.empty()
                         : Mono.error(new IllegalStateException(
                                 "Reservation was not active for payment " + reservation.getPaymentId())))
-                .then(walletOutboxService.save(reservation.getPaymentId(), WalletEventType.FUNDS_CAPTURED, event, now));
+                .then(walletOutboxService.save(reservation.getPaymentId(), WalletEventType.FUNDS_CAPTURED,
+                        WalletMovementEvents.funds(reservation.getPaymentId(), wallet, reservation.getAmount(), BigDecimal.ZERO, now), now));
     }
 }
