@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.wallet.unit.service;
 
+import com.itplamen.digitalwallet.contracts.wallet.WalletFundsEvent;
 import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -29,6 +31,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -73,7 +76,7 @@ class WithdrawalReservationServiceTest {
                 .thenReturn(Mono.empty());
         when(reservationRepository.insertActive(any(), eq(wallet.getId()), eq(paymentId), eq(amount), any()))
                 .thenReturn(Mono.just(1));
-        when(walletOutboxService.save(eq(paymentId), eq(WalletEventType.FUNDS_RESERVED), eq(reserved), any(Instant.class)))
+        when(walletOutboxService.save(eq(paymentId), eq(WalletEventType.FUNDS_RESERVED), any(WalletFundsEvent.class), any(Instant.class)))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(service.reserveFunds(eventId, validated(currency))).verifyComplete();
@@ -81,7 +84,12 @@ class WithdrawalReservationServiceTest {
         InOrder inOrder = inOrder(walletEventStore, reservationRepository, walletOutboxService);
         inOrder.verify(walletEventStore).apply(any(), any(), any(), any(), any());
         inOrder.verify(reservationRepository).insertActive(any(), any(), any(), any(), any());
-        inOrder.verify(walletOutboxService).save(any(), any(), any(), any());
+        ArgumentCaptor<WalletFundsEvent> published = ArgumentCaptor.forClass(WalletFundsEvent.class);
+        ArgumentCaptor<Instant> publishedAt = ArgumentCaptor.forClass(Instant.class);
+        inOrder.verify(walletOutboxService).save(any(), any(), published.capture(), publishedAt.capture());
+        assertThat(published.getValue()).isEqualTo(new WalletFundsEvent(
+                paymentId, wallet.getId(), wallet.getAccountId(), amount, "EUR",
+                wallet.getVersion() + 1, wallet.getBalance().subtract(amount), publishedAt.getValue()));
     }
 
     @Test
