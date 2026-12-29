@@ -110,10 +110,16 @@ class WithdrawalAccountValidatedIntegrationTest extends AbstractWalletKafkaInteg
 
         OutboxMessage message = awaitOutboxMessage(paymentId, WalletEventType.FUNDS_RESERVATION_FAILED);
         assertThat(json(message.getPayload().asString()).get("reason").asString()).isEqualTo(reason);
+        ConsumerRecord<String, String> published = awaitPublished(paymentId, WalletEventType.FUNDS_RESERVATION_FAILED);
+        assertThat(headerValue(published, EventHeaders.EVENT_ID)).isEqualTo(message.getId().toString());
+        assertThat(json(published.value()).get("paymentId").asString()).isEqualTo(paymentId.toString());
+        assertThat(json(published.value()).get("reason").asString()).isEqualTo(reason);
+        assertThat(inboxMessagesFor(eventId, INBOX_CONSUMER)).hasSize(1);
         assertThat(outboxMessagesFor(paymentId)).hasSize(1);
         assertThat(reservationFor(paymentId)).isNull();
         if (wallet != null) {
             assertThat(reload(wallet).getBalance()).isEqualByComparingTo(balance);
+            assertThat(walletEvents(wallet)).isEmpty();
         }
     }
 

@@ -11,7 +11,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class PayoutSucceededIntegrationTest extends AbstractPayoutIntegrationTest {
+class PayoutSucceededIntegrationTest extends AbstractWithdrawalSagaIntegrationTest {
 
     private static final String PAYOUT_SUCCEEDED = "PayoutSucceeded";
     private static final String INBOX_CONSUMER = "payment-payout-succeeded-webhook";

@@ -5,23 +5,17 @@ import com.itplamen.digitalwallet.platform.outbox.entity.OutboxMessage;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
 import com.itplamen.digitalwallet.wallet.entity.WalletEvent;
-import com.itplamen.digitalwallet.wallet.event.PaymentAccountValidatedEvent;
 import com.itplamen.digitalwallet.wallet.event.PayoutSucceededEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.service.FundsCaptureService;
-import com.itplamen.digitalwallet.wallet.service.WalletOutboxService;
-import com.itplamen.digitalwallet.wallet.service.WithdrawalReservationService;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,34 +25,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 
-class PayoutSucceededIntegrationTest extends AbstractWalletKafkaIntegrationTest {
+class PayoutSucceededIntegrationTest extends AbstractReservedFundsIntegrationTest {
 
     private static final String INBOX_CONSUMER = "wallet-payout-succeeded";
 
     @Autowired
-    private WithdrawalReservationService withdrawalReservationService;
-    @Autowired
     private FundsCaptureService fundsCaptureService;
-    @MockitoSpyBean
-    private WalletOutboxService walletOutboxService;
-
-    private final UUID eventId = UUID.randomUUID();
-    private final UUID paymentId = UUID.randomUUID();
-    private final UUID accountId = UUID.randomUUID();
-    private Wallet wallet;
-
-    @BeforeEach
-    void reserveFundsForTheWithdrawal() {
-        wallet = createWallet(accountId, "EUR", "100");
-        withdrawalReservationService.reserveFunds(
-                        UUID.randomUUID(),
-                        new PaymentAccountValidatedEvent(accountId, new BigDecimal("25.50"), "EUR", paymentId))
-                .block(TIMEOUT);
-    }
 
     @Test
     void capturesTheReservedFundsAndPublishesFundsCaptured() {
-        publishPayoutSucceeded();
+        publishPaymentEvent("PayoutSucceeded");
 
         ConsumerRecord<String, String> published = awaitPublished(paymentId, WalletEventType.FUNDS_CAPTURED);
         OutboxMessage message = awaitOutboxMessage(paymentId, WalletEventType.FUNDS_CAPTURED);
@@ -79,10 +55,10 @@ class PayoutSucceededIntegrationTest extends AbstractWalletKafkaIntegrationTest 
 
     @Test
     void capturesOnlyOnceWhenTheEventIsRedelivered() {
-        publishPayoutSucceeded();
+        publishPaymentEvent("PayoutSucceeded");
         awaitOutboxMessage(paymentId, WalletEventType.FUNDS_CAPTURED);
 
-        publishPayoutSucceeded();
+        publishPaymentEvent("PayoutSucceeded");
 
         await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             assertThat(walletEvents(wallet)).hasSize(2);
@@ -107,8 +83,4 @@ class PayoutSucceededIntegrationTest extends AbstractWalletKafkaIntegrationTest 
         assertThat(inboxMessagesFor(eventId, INBOX_CONSUMER)).isEmpty();
     }
 
-    private void publishPayoutSucceeded() {
-        publishEvent("payment-events", "PayoutSucceeded", paymentId, eventId,
-                Map.of("paymentId", paymentId, "accountId", accountId, "amount", new BigDecimal("25.50"), "currency", "EUR"));
-    }
 }

@@ -3,6 +3,7 @@ package com.itplamen.digitalwallet.wallet.unit.service;
 import com.itplamen.digitalwallet.platform.inbox.service.InboxMessageProcessor;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
+import com.itplamen.digitalwallet.wallet.event.FundsReservationFailedEvent;
 import com.itplamen.digitalwallet.wallet.event.FundsReservedEvent;
 import com.itplamen.digitalwallet.wallet.event.PaymentAccountValidatedEvent;
 import com.itplamen.digitalwallet.wallet.event.WalletEventType;
@@ -31,6 +32,8 @@ import java.util.function.Supplier;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -99,6 +102,34 @@ class WithdrawalReservationServiceTest {
         StepVerifier.create(service.reserveFunds(eventId, validated("EUR"))).verifyComplete();
 
         verifyNoInteractions(walletRepository, walletEventStore, walletOutboxService);
+    }
+
+    @ParameterizedTest(name = "{3}")
+    @CsvSource({
+            "NONE, 0,     EUR,  WALLET_NOT_FOUND",
+            "USD,  100,   EUR,  CURRENCY_MISMATCH",
+            "EUR,  25.49, EUR,  INSUFFICIENT_FUNDS",
+            "EUR,  100,   EURO, INVALID_CURRENCY"})
+    void storesOnlyFundsReservationFailedWhenAValidationFails(
+            String walletCurrency, String balance, String requestedCurrency, String reason) {
+        runsOperation();
+        when(reservationRepository.findByPaymentId(paymentId)).thenReturn(Mono.empty());
+        if (!reason.equals("INVALID_CURRENCY")) {
+            when(walletRepository.findByAccountId(accountId)).thenReturn(walletCurrency.equals("NONE")
+                    ? Flux.empty()
+                    : Flux.just(wallet(walletCurrency, balance)));
+        }
+        when(walletOutboxService.save(
+                eq(paymentId),
+                eq(WalletEventType.FUNDS_RESERVATION_FAILED),
+                eq(new FundsReservationFailedEvent(paymentId, reason)),
+                any(Instant.class)))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.reserveFunds(eventId, validated(requestedCurrency))).verifyComplete();
+
+        verifyNoInteractions(walletEventStore);
+        verify(reservationRepository, never()).insertActive(any(), any(), any(), any(), any());
     }
 
     private void runsOperation() {

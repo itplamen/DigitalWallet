@@ -42,7 +42,7 @@ import static org.awaitility.Awaitility.await;
 @Import(TestcontainersConfiguration.class)
 @AutoConfigureWebTestClient
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-abstract class AbstractPayoutIntegrationTest {
+abstract class AbstractWithdrawalSagaIntegrationTest {
 
     protected static final Duration TIMEOUT = Duration.ofSeconds(30);
 
@@ -65,14 +65,18 @@ abstract class AbstractPayoutIntegrationTest {
 
     protected Payment payment;
 
+    protected PaymentStatus initialStatus() {
+        return PaymentStatus.FUNDS_RESERVED;
+    }
+
     @BeforeEach
-    void createWithdrawalWithReservedFunds() {
+    void createWithdrawal() {
         payment = paymentRepository.save(Payment.builder()
                         .accountId(UUID.randomUUID())
                         .type(PaymentType.WITHDRAWAL)
                         .amount(new BigDecimal("25.50"))
                         .currency("EUR")
-                        .status(PaymentStatus.FUNDS_RESERVED)
+                        .status(initialStatus())
                         .createdAt(Instant.now())
                         .build())
                 .block();
@@ -87,15 +91,32 @@ abstract class AbstractPayoutIntegrationTest {
                 .expectStatus().isOk();
     }
 
-    protected void publishFundsCaptured(UUID eventId) {
+    protected void postPayoutFailed(UUID payoutId, String reason) {
+        webTestClient.post().uri("/webhooks/payouts/failed")
+                .header("X-Webhook-Secret", webhookSecret)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("payoutId", payoutId, "paymentId", payment.getId(), "reason", reason))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    protected void publishWalletEvent(String eventType, UUID eventId) {
+        publishWalletEvent(eventType, eventId, Map.of(
+                "paymentId", payment.getId(),
+                "walletId", UUID.randomUUID(),
+                "accountId", payment.getAccountId(),
+                "amount", payment.getAmount(),
+                "currency", payment.getCurrency()));
+    }
+
+    protected void publishWalletEvent(String eventType, UUID eventId, Object payload) {
+        publishEvent("wallet-events", eventType, eventId, payload);
+    }
+
+    protected void publishEvent(String topic, String eventType, UUID eventId, Object payload) {
         ProducerRecord<String, String> record = new ProducerRecord<>(
-                "wallet-events", payment.getId().toString(), objectMapper.writeValueAsString(Map.of(
-                        "paymentId", payment.getId(),
-                        "walletId", UUID.randomUUID(),
-                        "accountId", payment.getAccountId(),
-                        "amount", payment.getAmount(),
-                        "currency", payment.getCurrency())));
-        record.headers().add(EventHeaders.EVENT_TYPE, "FundsCaptured".getBytes(StandardCharsets.UTF_8));
+                topic, payment.getId().toString(), objectMapper.writeValueAsString(payload));
+        record.headers().add(EventHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
         record.headers().add(EventHeaders.EVENT_ID, eventId.toString().getBytes(StandardCharsets.UTF_8));
         kafkaTemplate.send(record).join();
     }

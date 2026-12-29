@@ -92,16 +92,57 @@ class WithdrawalRequestedIntegrationTest extends AbstractAccountKafkaIntegration
 
     @ParameterizedTest(name = "{0}, KYC {1}, amount {2} -> {3}")
     @CsvSource({
+            "MISSING,   true,  25.50,   ACCOUNT_NOT_FOUND",
             "ACTIVE,    false, 25.50,   ACCOUNT_KYC_NOT_CHECKED",
             "ACTIVE,    true,  1000.01, PAYMENT_LIMIT_EXCEEDED",
             "SUSPENDED, true,  25.50,   ACCOUNT_ACCOUNT_SUSPENDED",
             "CLOSED,    true,  25.50,   ACCOUNT_ACCOUNT_CLOSED"})
-    void doesNotValidateAnIneligibleAccount(AccountStatus status, boolean kycChecked, String amount, String reason) {
-        publishWithdrawalRequested(save(account(status, kycChecked)), amount);
+    void publishesPaymentAccountRejectedForAnIneligibleAccount(
+            String state, boolean kycChecked, String amount, String reason) {
+        Account account = state.equals("MISSING")
+                ? accountIn(state)
+                : save(account(AccountStatus.valueOf(state), kycChecked));
 
+        publishWithdrawalRequested(account, amount);
+
+        ConsumerRecord<String, String> published =
+                awaitPublished(paymentId, AccountEventType.PAYMENT_ACCOUNT_REJECTED);
         OutboxMessage message = awaitOutboxMessage(paymentId, AccountEventType.PAYMENT_ACCOUNT_REJECTED);
-        assertThat(objectMapper.readTree(message.getPayload().asString()).get("reason").asString()).isEqualTo(reason);
+        assertThat(headerValue(published, EventHeaders.EVENT_ID)).isEqualTo(message.getId().toString());
+        JsonNode payload = objectMapper.readTree(published.value());
+        assertThat(payload.get("paymentId").asString()).isEqualTo(paymentId.toString());
+        assertThat(payload.get("reason").asString()).isEqualTo(reason);
+        assertThat(inboxMessagesFor(eventId, INBOX_CONSUMER)).hasSize(1);
         assertThat(outboxMessagesFor(paymentId, AccountEventType.WITHDRAWAL_ACCOUNT_VALIDATED)).isEmpty();
+    }
+
+    @Test
+    void rejectsARedeliveredWithdrawalRequestedOnlyOnce() {
+        Account account = accountIn("SUSPENDED");
+        publishWithdrawalRequested(account, "25.50");
+        awaitOutboxMessage(paymentId, AccountEventType.PAYMENT_ACCOUNT_REJECTED);
+
+        publishWithdrawalRequested(account, "25.50");
+
+        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            assertThat(outboxMessagesFor(paymentId, AccountEventType.PAYMENT_ACCOUNT_REJECTED)).hasSize(1);
+            assertThat(inboxMessagesFor(eventId, INBOX_CONSUMER)).hasSize(1);
+        });
+    }
+
+    @Test
+    void rollsBackTheInboxRecordWhenTheRejectionWriteFails() {
+        Account account = accountIn("CLOSED");
+        WithdrawalRequestedEvent event =
+                new WithdrawalRequestedEvent(paymentId, account.getId(), new BigDecimal("25.50"), "EUR");
+        doReturn(Mono.error(new IllegalStateException("outbox failed")))
+                .when(outboxMessageService).savePaymentAccountRejected(any());
+
+        assertThatThrownBy(() -> withdrawalRequestConsumerService.handle(eventId, event).block())
+                .hasMessage("outbox failed");
+
+        assertThat(inboxMessagesFor(eventId, INBOX_CONSUMER)).isEmpty();
+        assertThat(outboxMessagesFor(paymentId, AccountEventType.PAYMENT_ACCOUNT_REJECTED)).isEmpty();
     }
 
     @Test

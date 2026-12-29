@@ -22,7 +22,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
-class FundsCapturedIntegrationTest extends AbstractPayoutIntegrationTest {
+class FundsCapturedIntegrationTest extends AbstractWithdrawalSagaIntegrationTest {
 
     private static final String WITHDRAWAL_COMPLETED = "WithdrawalCompleted";
     private static final String INBOX_CONSUMER = "payment-funds-captured";
@@ -36,7 +36,7 @@ class FundsCapturedIntegrationTest extends AbstractPayoutIntegrationTest {
 
     @Test
     void completesThePaymentAndPublishesWithdrawalCompleted() {
-        publishFundsCaptured(eventId);
+        publishWalletEvent("FundsCaptured", eventId);
 
         ConsumerRecord<String, String> published = awaitPaymentEvent(WITHDRAWAL_COMPLETED);
         OutboxMessage message = awaitPublishedOutboxMessage(WITHDRAWAL_COMPLETED);
@@ -55,7 +55,7 @@ class FundsCapturedIntegrationTest extends AbstractPayoutIntegrationTest {
         postPayoutSucceeded(UUID.randomUUID());
         awaitPaymentEvent("PayoutSucceeded");
 
-        publishFundsCaptured(eventId);
+        publishWalletEvent("FundsCaptured", eventId);
 
         awaitPaymentEvent(WITHDRAWAL_COMPLETED);
         assertThat(reload().getStatus()).isEqualTo(PaymentStatus.COMPLETED);
@@ -65,10 +65,10 @@ class FundsCapturedIntegrationTest extends AbstractPayoutIntegrationTest {
 
     @Test
     void completesThePaymentOnlyOnceWhenTheEventIsRedelivered() {
-        publishFundsCaptured(eventId);
+        publishWalletEvent("FundsCaptured", eventId);
         awaitPublishedOutboxMessage(WITHDRAWAL_COMPLETED);
 
-        publishFundsCaptured(eventId);
+        publishWalletEvent("FundsCaptured", eventId);
 
         await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             assertThat(outboxMessages()).hasSize(1);

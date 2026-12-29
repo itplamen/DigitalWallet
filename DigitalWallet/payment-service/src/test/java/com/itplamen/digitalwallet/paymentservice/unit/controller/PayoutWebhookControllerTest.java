@@ -1,6 +1,7 @@
 package com.itplamen.digitalwallet.paymentservice.unit.controller;
 
 import com.itplamen.digitalwallet.paymentservice.controller.PayoutWebhookController;
+import com.itplamen.digitalwallet.paymentservice.dto.PayoutFailedWebhookRequest;
 import com.itplamen.digitalwallet.paymentservice.dto.PayoutSucceededWebhookRequest;
 import com.itplamen.digitalwallet.paymentservice.service.PayoutWebhookService;
 import com.itplamen.digitalwallet.paymentservice.service.WebhookSecretVerifier;
@@ -36,12 +37,14 @@ class PayoutWebhookControllerTest {
 
     private final PayoutSucceededWebhookRequest request =
             new PayoutSucceededWebhookRequest(UUID.randomUUID(), UUID.randomUUID());
+    private final PayoutFailedWebhookRequest failedRequest =
+            new PayoutFailedWebhookRequest(UUID.randomUUID(), UUID.randomUUID(), "AMOUNT_LIMIT_EXCEEDED");
 
     @Test
     void handsAnAuthenticatedPayoutSucceededWebhookToTheService() {
         when(payoutWebhookService.handlePayoutSucceeded(request)).thenReturn(Mono.empty());
 
-        post("test-secret").expectStatus().isOk();
+        post("succeeded", request, "test-secret").expectStatus().isOk();
 
         verify(payoutWebhookService).handlePayoutSucceeded(request);
     }
@@ -50,20 +53,38 @@ class PayoutWebhookControllerTest {
     @NullSource
     @ValueSource(strings = "wrong-secret")
     void rejectsAPayoutSucceededWebhookWithoutTheSecret(String secret) {
-        post(secret).expectStatus().isUnauthorized();
+        post("succeeded", request, secret).expectStatus().isUnauthorized();
 
         verifyNoInteractions(payoutWebhookService);
     }
 
-    private WebTestClient.ResponseSpec post(String secret) {
-        return webTestClient.post().uri("/webhooks/payouts/succeeded")
+    @Test
+    void handsAnAuthenticatedPayoutFailedWebhookToTheService() {
+        when(payoutWebhookService.handlePayoutFailed(failedRequest)).thenReturn(Mono.empty());
+
+        post("failed", failedRequest, "test-secret").expectStatus().isOk();
+
+        verify(payoutWebhookService).handlePayoutFailed(failedRequest);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "wrong-secret")
+    void rejectsAPayoutFailedWebhookWithoutTheSecret(String secret) {
+        post("failed", failedRequest, secret).expectStatus().isUnauthorized();
+
+        verifyNoInteractions(payoutWebhookService);
+    }
+
+    private WebTestClient.ResponseSpec post(String result, Object body, String secret) {
+        return webTestClient.post().uri("/webhooks/payouts/" + result)
                 .headers(headers -> {
                     if (secret != null) {
                         headers.set("X-Webhook-Secret", secret);
                     }
                 })
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(request)
+                .bodyValue(body)
                 .exchange();
     }
 }
