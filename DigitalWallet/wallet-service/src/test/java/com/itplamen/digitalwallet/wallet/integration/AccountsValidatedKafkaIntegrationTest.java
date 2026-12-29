@@ -6,28 +6,12 @@ import com.itplamen.digitalwallet.wallet.event.WalletEventType;
 import com.itplamen.digitalwallet.wallet.entity.Reservation;
 import com.itplamen.digitalwallet.wallet.entity.ReservationStatus;
 import com.itplamen.digitalwallet.wallet.entity.Wallet;
-import org.apache.kafka.clients.admin.NewTopic;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.clients.producer.ProducerRecord;
-import org.apache.kafka.common.header.Header;
-import org.apache.kafka.common.serialization.StringDeserializer;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.kafka.config.TopicBuilder;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,50 +20,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTest {
+class AccountsValidatedKafkaIntegrationTest extends AbstractWalletKafkaIntegrationTest {
 
-    private static final String ACCOUNT_EVENTS_TOPIC = "account-events";
-    private static final String WALLET_EVENTS_TOPIC = "wallet-events";
     private static final String ACCOUNTS_VALIDATED = "AccountsValidated";
-    private static final Duration TIMEOUT = Duration.ofSeconds(30);
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class AccountEventsTopic {
-
-        @Bean
-        NewTopic accountEventsTopic() {
-            return TopicBuilder.name(ACCOUNT_EVENTS_TOPIC).partitions(1).replicas(1).build();
-        }
-    }
-
-    @Autowired
-    private KafkaTemplate<String, String> kafkaTemplate;
-    @Autowired
-    private KafkaContainer kafkaContainer;
-
-    private KafkaConsumer<String, String> walletEventsConsumer;
-    private final List<ConsumerRecord<String, String>> publishedRecords = new ArrayList<>();
 
     private final UUID eventId = UUID.randomUUID();
     private final UUID transferId = UUID.randomUUID();
     private final UUID sourceAccountId = UUID.randomUUID();
     private final UUID targetAccountId = UUID.randomUUID();
-
-    @BeforeEach
-    void subscribeToWalletEvents() {
-        walletEventsConsumer = new KafkaConsumer<>(Map.of(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaContainer.getBootstrapServers(),
-                ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
-                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
-                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class));
-        walletEventsConsumer.subscribe(List.of(WALLET_EVENTS_TOPIC));
-    }
-
-    @AfterEach
-    void closeConsumer() {
-        walletEventsConsumer.close();
-    }
 
     @Test
     void storesInboxRecordWhenAccountsValidatedIsConsumed() {
@@ -102,7 +50,7 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
 
         publishAccountsValidated(eventId, "25.50");
 
-        awaitOutboxMessage(WalletEventType.WALLET_TRANSFER_SETTLED);
+        awaitOutboxMessage(transferId, WalletEventType.WALLET_TRANSFER_SETTLED);
         assertThat(reload(source).getBalance()).isEqualByComparingTo("74.50");
         assertThat(reload(target).getBalance()).isEqualByComparingTo("30.50");
         assertThat(walletEvents(source)).singleElement().satisfies(event -> assertThat(event.getEventType()).isEqualTo(WalletEventType.WALLET_DEBITED.getEventType()));
@@ -122,25 +70,25 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         publishAccountsValidated(eventId, "25.50");
 
         for (WalletEventType eventType : List.of(WalletEventType.WALLET_DEBITED, WalletEventType.WALLET_CREDITED, WalletEventType.WALLET_TRANSFER_SETTLED)) {
-            OutboxMessage stored = awaitOutboxMessage(eventType);
+            OutboxMessage stored = awaitOutboxMessage(transferId, eventType);
             await().atMost(TIMEOUT).untilAsserted(() ->
                     assertThat(outboxMessagesFor(transferId, eventType).getFirst().getPublishedAt()).isNotNull());
-            ConsumerRecord<String, String> published = awaitPublished(eventType);
+            ConsumerRecord<String, String> published = awaitPublished(transferId, eventType);
             assertThat(published.key()).isEqualTo(transferId.toString());
             assertThat(headerValue(published, EventHeaders.EVENT_ID)).isEqualTo(stored.getId().toString());
         }
 
-        JsonNode debited = json(awaitPublished(WalletEventType.WALLET_DEBITED).value());
+        JsonNode debited = json(awaitPublished(transferId, WalletEventType.WALLET_DEBITED).value());
         assertThat(debited.get("transferId").asString()).isEqualTo(transferId.toString());
         assertThat(debited.get("walletId").asString()).isEqualTo(source.getId().toString());
         assertThat(debited.get("amount").decimalValue()).isEqualByComparingTo("25.50");
         assertThat(debited.get("currency").asString()).isEqualTo("EUR");
 
-        JsonNode credited = json(awaitPublished(WalletEventType.WALLET_CREDITED).value());
+        JsonNode credited = json(awaitPublished(transferId, WalletEventType.WALLET_CREDITED).value());
         assertThat(credited.get("walletId").asString()).isEqualTo(target.getId().toString());
         assertThat(credited.get("amount").decimalValue()).isEqualByComparingTo("25.50");
 
-        JsonNode settled = json(awaitPublished(WalletEventType.WALLET_TRANSFER_SETTLED).value());
+        JsonNode settled = json(awaitPublished(transferId, WalletEventType.WALLET_TRANSFER_SETTLED).value());
         assertThat(settled.get("transferId").asString()).isEqualTo(transferId.toString());
         assertThat(settled.get("status").asString()).isEqualTo("COMPLETED");
     }
@@ -219,7 +167,7 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         Wallet source = createWallet(sourceAccountId, "EUR", "100");
         Wallet target = createWallet(targetAccountId, "EUR", "5");
         publishAccountsValidated(eventId, "25.50");
-        awaitOutboxMessage(WalletEventType.WALLET_TRANSFER_SETTLED);
+        awaitOutboxMessage(transferId, WalletEventType.WALLET_TRANSFER_SETTLED);
 
         publishAccountsValidated(eventId, "25.50");
 
@@ -246,7 +194,7 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
     }
 
     private void assertPublishedNotSettled(String reason) {
-        ConsumerRecord<String, String> published = awaitPublished(WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
+        ConsumerRecord<String, String> published = awaitPublished(transferId, WalletEventType.WALLET_TRANSFER_NOT_SETTLED);
         JsonNode outcome = json(published.value());
         assertThat(published.key()).isEqualTo(transferId.toString());
         assertThat(outcome.get("transferId").asString()).isEqualTo(transferId.toString());
@@ -273,36 +221,7 @@ class AccountsValidatedKafkaIntegrationTest extends AbstractWalletIntegrationTes
         payload.put("amount", new BigDecimal(amount));
         payload.put("currency", currency);
 
-        ProducerRecord<String, String> record = new ProducerRecord<>(
-                ACCOUNT_EVENTS_TOPIC, transferId.toString(), objectMapper.writeValueAsString(payload));
-        record.headers().add(EventHeaders.EVENT_TYPE, eventType.getBytes(StandardCharsets.UTF_8));
-        record.headers().add(EventHeaders.EVENT_ID, eventId.toString().getBytes(StandardCharsets.UTF_8));
-        kafkaTemplate.send(record).join();
+        publishAccountEvent(eventType, transferId, eventId, payload);
     }
 
-    private OutboxMessage awaitOutboxMessage(WalletEventType eventType) {
-        await().atMost(TIMEOUT).until(() -> !outboxMessagesFor(transferId, eventType).isEmpty());
-        return outboxMessagesFor(transferId, eventType).getFirst();
-    }
-
-    private ConsumerRecord<String, String> awaitPublished(WalletEventType eventType) {
-        await().atMost(TIMEOUT).until(() -> {
-            walletEventsConsumer.poll(Duration.ofMillis(500)).forEach(publishedRecords::add);
-            return findPublished(eventType) != null;
-        });
-        return findPublished(eventType);
-    }
-
-    private ConsumerRecord<String, String> findPublished(WalletEventType eventType) {
-        return publishedRecords.stream()
-                .filter(record -> transferId.toString().equals(record.key()))
-                .filter(record -> eventType.getEventType().equals(headerValue(record, EventHeaders.EVENT_TYPE)))
-                .findFirst()
-                .orElse(null);
-    }
-
-    private String headerValue(ConsumerRecord<String, String> record, String name) {
-        Header header = record.headers().lastHeader(name);
-        return header == null ? null : new String(header.value(), StandardCharsets.UTF_8);
-    }
 }

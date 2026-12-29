@@ -87,8 +87,12 @@ abstract class AbstractWalletIntegrationTest {
     }
 
     protected List<InboxMessage> inboxMessagesFor(UUID eventId) {
+        return inboxMessagesFor(eventId, ACCOUNTS_VALIDATED_CONSUMER);
+    }
+
+    protected List<InboxMessage> inboxMessagesFor(UUID eventId, String consumer) {
         return inboxMessageRepository.findAll()
-                .filter(message -> message.getId().equals(eventId) && ACCOUNTS_VALIDATED_CONSUMER.equals(message.getConsumer()))
+                .filter(message -> message.getId().equals(eventId) && consumer.equals(message.getConsumer()))
                 .collectList()
                 .block();
     }
