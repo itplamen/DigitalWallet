@@ -6,9 +6,9 @@ import com.itplamen.digitalwallet.contracts.payment.WithdrawalCompletedEvent;
 import com.itplamen.digitalwallet.contracts.payment.WithdrawalFailedEvent;
 import com.itplamen.digitalwallet.contracts.payment.WithdrawalRequestedEvent;
 import com.itplamen.digitalwallet.paymentservice.entity.Payment;
-import com.itplamen.digitalwallet.paymentservice.event.DepositCompletedEvent;
+import com.itplamen.digitalwallet.contracts.payment.DepositCompletedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.DepositConfirmedEvent;
-import com.itplamen.digitalwallet.paymentservice.event.DepositFailedEvent;
+import com.itplamen.digitalwallet.contracts.payment.DepositFailedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.PayoutFailedEvent;
 import com.itplamen.digitalwallet.paymentservice.event.PayoutSucceededEvent;
 import com.itplamen.digitalwallet.platform.outbox.service.OutboxMessageWriter;
@@ -38,12 +38,12 @@ public class PaymentEventOutboxService {
     }
 
     public Mono<Void> saveDepositCompleted(Payment payment) {
-        return save(payment, "DepositCompleted", new DepositCompletedEvent(
+        return save(payment, PaymentEventType.DEPOSIT_COMPLETED.getEventType(), new DepositCompletedEvent(
                 payment.getId(), payment.getAccountId(), payment.getAmount(), payment.getCurrency()));
     }
 
     public Mono<Void> saveDepositFailed(Payment payment) {
-        return save(payment, "DepositFailed", new DepositFailedEvent(
+        return save(payment, PaymentEventType.DEPOSIT_FAILED.getEventType(), new DepositFailedEvent(
                 payment.getId(), payment.getAccountId(), payment.getAmount(), payment.getCurrency(), payment.getReason()));
     }
 

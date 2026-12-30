@@ -97,7 +97,7 @@ class WithdrawalOperationStatusIntegrationTest {
 
     @Test
     void ignoresOtherPaymentEventTypes() {
-        publish("DepositRequested", UUID.randomUUID(), requestedPayload());
+        publish("DepositConfirmed", UUID.randomUUID(), requestedPayload());
 
         await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(operationStatusRepository.findById(paymentId).block()).isNull());

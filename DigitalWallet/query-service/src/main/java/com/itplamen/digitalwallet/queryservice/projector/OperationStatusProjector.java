@@ -33,6 +33,18 @@ public class OperationStatusProjector {
         return upsert(transferId, rejected(newTransfer(sourceAccountId, targetAccountId, amount, currency, now), reason, now));
     }
 
+    public Mono<Void> depositRequested(UUID paymentId, UUID accountId, BigDecimal amount, String currency, Instant now) {
+        return upsert(paymentId, pending(newDeposit(accountId, amount, currency, now), now));
+    }
+
+    public Mono<Void> depositCompleted(UUID paymentId, UUID accountId, BigDecimal amount, String currency, Instant now) {
+        return upsert(paymentId, succeeded(newDeposit(accountId, amount, currency, now), now));
+    }
+
+    public Mono<Void> depositFailed(UUID paymentId, UUID accountId, BigDecimal amount, String currency, String reason, Instant now) {
+        return upsert(paymentId, rejected(newDeposit(accountId, amount, currency, now), reason, now));
+    }
+
     public Mono<Void> withdrawalRequested(UUID paymentId, UUID accountId, BigDecimal amount, String currency, Instant now) {
         return upsert(paymentId, pending(newWithdrawal(accountId, amount, currency, now), now));
     }
@@ -48,6 +60,10 @@ public class OperationStatusProjector {
     private Update newTransfer(UUID sourceAccountId, UUID targetAccountId, BigDecimal amount, String currency, Instant now) {
         return newOperation(OperationKind.TRANSFER, sourceAccountId, amount, currency, now)
                 .setOnInsert("target_account_id", targetAccountId);
+    }
+
+    private Update newDeposit(UUID accountId, BigDecimal amount, String currency, Instant now) {
+        return newOperation(OperationKind.DEPOSIT, accountId, amount, currency, now);
     }
 
     private Update newWithdrawal(UUID accountId, BigDecimal amount, String currency, Instant now) {
