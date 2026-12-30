@@ -37,7 +37,7 @@ public class AccountEligibilityValidator {
 
         return accountRepository.findById(accountId)
                 .map(account -> {
-                    String reason = accountEligibilityFailure(account, "ACCOUNT");
+                    String reason = accountEligibilityFailure(account, AccountRole.PAYER);
                     if (reason != null) {
                         return ValidationResult.rejected(reason);
                     }
@@ -53,29 +53,39 @@ public class AccountEligibilityValidator {
             Map<UUID, Account> accounts,
             UUID sourceAccountId,
             UUID targetAccountId) {
-        String sourceFailure = accountEligibilityFailure(accounts.get(sourceAccountId), "SOURCE");
+        String sourceFailure = accountEligibilityFailure(accounts.get(sourceAccountId), AccountRole.SOURCE);
         if (sourceFailure != null) {
             return ValidationResult.rejected(sourceFailure);
         }
 
-        String targetFailure = accountEligibilityFailure(accounts.get(targetAccountId), "TARGET");
+        String targetFailure = accountEligibilityFailure(accounts.get(targetAccountId), AccountRole.TARGET);
         return targetFailure == null
                 ? ValidationResult.accepted()
                 : ValidationResult.rejected(targetFailure);
     }
 
-    private String accountEligibilityFailure(Account account, String role) {
+    private String accountEligibilityFailure(Account account, AccountRole role) {
         if (account == null) {
-            return role + "_ACCOUNT_NOT_FOUND";
+            return role.accountLabel + "_NOT_FOUND";
         }
 
         return switch (account.getStatus()) {
             case ACTIVE -> Boolean.TRUE.equals(account.getKycChecked())
                     ? null
-                    : role + "_KYC_NOT_CHECKED";
-            case SUSPENDED -> role + "_ACCOUNT_SUSPENDED";
-            case CLOSED -> role + "_ACCOUNT_CLOSED";
+                    : role.kycLabel + "_KYC_NOT_CHECKED";
+            case SUSPENDED -> role.accountLabel + "_SUSPENDED";
+            case CLOSED -> role.accountLabel + "_CLOSED";
         };
+    }
+
+    @RequiredArgsConstructor
+    private enum AccountRole {
+        PAYER("ACCOUNT", "ACCOUNT"),
+        SOURCE("SOURCE_ACCOUNT", "SOURCE"),
+        TARGET("TARGET_ACCOUNT", "TARGET");
+
+        private final String accountLabel;
+        private final String kycLabel;
     }
 
     public record ValidationResult(boolean valid, String reason) {

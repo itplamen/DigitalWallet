@@ -92,8 +92,8 @@ class DepositRequestedIntegrationTest extends AbstractAccountKafkaIntegrationTes
             "MISSING,   true,  25.50,   ACCOUNT_NOT_FOUND",
             "ACTIVE,    false, 25.50,   ACCOUNT_KYC_NOT_CHECKED",
             "ACTIVE,    true,  1000.01, PAYMENT_LIMIT_EXCEEDED",
-            "SUSPENDED, true,  25.50,   ACCOUNT_ACCOUNT_SUSPENDED",
-            "CLOSED,    true,  25.50,   ACCOUNT_ACCOUNT_CLOSED"})
+            "SUSPENDED, true,  25.50,   ACCOUNT_SUSPENDED",
+            "CLOSED,    true,  25.50,   ACCOUNT_CLOSED"})
     void publishesPaymentAccountRejectedForAnIneligibleAccount(
             String state, boolean kycChecked, String amount, String reason) {
         Account account = state.equals("MISSING")

@@ -17,11 +17,11 @@ class PaymentAccountRejectedIntegrationTest extends AbstractRejectedPaymentInteg
     @ParameterizedTest
     @ValueSource(strings = {
             "ACCOUNT_NOT_FOUND",
-            "ACCOUNT_ACCOUNT_SUSPENDED",
-            "ACCOUNT_ACCOUNT_CLOSED",
+            "ACCOUNT_SUSPENDED",
+            "ACCOUNT_CLOSED",
             "ACCOUNT_KYC_NOT_CHECKED",
             "PAYMENT_LIMIT_EXCEEDED"})
-    void failsThePaymentAndPublishesWithdrawalFailed(String reason) {
+    void failsThePaymentAndPublishesTheFailure(String reason) {
         assertFailsThePaymentAndPublishesTheFailure(reason);
     }
 

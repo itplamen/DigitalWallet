@@ -46,8 +46,8 @@ class AccountEligibilityValidatorPaymentTest {
             "ACTIVE,    false, 1000, 10,      ACCOUNT_KYC_NOT_CHECKED",
             "ACTIVE,    true,  1000, 1000.01, PAYMENT_LIMIT_EXCEEDED",
             "ACTIVE,    true,  none, 10,      PAYMENT_LIMIT_EXCEEDED",
-            "SUSPENDED, true,  1000, 10,      ACCOUNT_ACCOUNT_SUSPENDED",
-            "CLOSED,    true,  1000, 10,      ACCOUNT_ACCOUNT_CLOSED"})
+            "SUSPENDED, true,  1000, 10,      ACCOUNT_SUSPENDED",
+            "CLOSED,    true,  1000, 10,      ACCOUNT_CLOSED"})
     void rejectsIneligiblePayment(AccountStatus status, boolean kycChecked, String limit, String amount, String reason) {
         givenAccount(status, kycChecked, limit);
 
