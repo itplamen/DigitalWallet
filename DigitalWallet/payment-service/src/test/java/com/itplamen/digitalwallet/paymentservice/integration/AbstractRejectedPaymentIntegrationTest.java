@@ -20,14 +20,16 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
-abstract class AbstractRejectedWithdrawalIntegrationTest extends AbstractPaymentSagaIntegrationTest {
-
-    private static final String WITHDRAWAL_FAILED = "WithdrawalFailed";
+abstract class AbstractRejectedPaymentIntegrationTest extends AbstractPaymentSagaIntegrationTest {
 
     @MockitoSpyBean
     private PaymentEventOutboxService paymentEventOutboxService;
 
     private final UUID eventId = UUID.randomUUID();
+
+    protected String failureEventType() {
+        return "WithdrawalFailed";
+    }
 
     protected abstract String topic();
 
@@ -47,7 +49,7 @@ abstract class AbstractRejectedWithdrawalIntegrationTest extends AbstractPayment
     @Test
     void failsThePaymentOnlyOnceWhenTheEventIsRedelivered() {
         publishRejection(sampleReason());
-        awaitPublishedOutboxMessage(WITHDRAWAL_FAILED);
+        awaitPublishedOutboxMessage(failureEventType());
 
         publishRejection(sampleReason());
 
@@ -61,6 +63,8 @@ abstract class AbstractRejectedWithdrawalIntegrationTest extends AbstractPayment
     void rollsBackTheFailureWhenTheOutboxWriteFails() {
         doReturn(Mono.error(new IllegalStateException("outbox failed")))
                 .when(paymentEventOutboxService).saveWithdrawalFailed(any());
+        doReturn(Mono.error(new IllegalStateException("outbox failed")))
+                .when(paymentEventOutboxService).saveDepositFailed(any());
 
         assertThatThrownBy(() -> handleRejection(eventId, sampleReason()).block(TIMEOUT))
                 .hasMessage("outbox failed");
@@ -71,11 +75,11 @@ abstract class AbstractRejectedWithdrawalIntegrationTest extends AbstractPayment
         assertThat(inboxMessages(eventId, inboxConsumer())).isEmpty();
     }
 
-    protected void assertFailsThePaymentAndPublishesWithdrawalFailed(String reason) {
+    protected void assertFailsThePaymentAndPublishesTheFailure(String reason) {
         publishRejection(reason);
 
-        ConsumerRecord<String, String> published = awaitPaymentEvent(WITHDRAWAL_FAILED);
-        OutboxMessage message = awaitPublishedOutboxMessage(WITHDRAWAL_FAILED);
+        ConsumerRecord<String, String> published = awaitPaymentEvent(failureEventType());
+        OutboxMessage message = awaitPublishedOutboxMessage(failureEventType());
         assertThat(header(published, EventHeaders.EVENT_ID)).isEqualTo(message.getId().toString());
         JsonNode payload = json(published);
         assertThat(payload.get("paymentId").asString()).isEqualTo(payment.getId().toString());

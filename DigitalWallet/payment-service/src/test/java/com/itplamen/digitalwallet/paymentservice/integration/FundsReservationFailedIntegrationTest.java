@@ -9,7 +9,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-class FundsReservationFailedIntegrationTest extends AbstractRejectedWithdrawalIntegrationTest {
+class FundsReservationFailedIntegrationTest extends AbstractRejectedPaymentIntegrationTest {
 
     @Autowired
     private FundsReservationFailedConsumerService consumerService;
@@ -17,7 +17,7 @@ class FundsReservationFailedIntegrationTest extends AbstractRejectedWithdrawalIn
     @ParameterizedTest
     @ValueSource(strings = {"WALLET_NOT_FOUND", "CURRENCY_MISMATCH", "INSUFFICIENT_FUNDS"})
     void failsThePaymentAndPublishesWithdrawalFailed(String reason) {
-        assertFailsThePaymentAndPublishesWithdrawalFailed(reason);
+        assertFailsThePaymentAndPublishesTheFailure(reason);
     }
 
     @Override

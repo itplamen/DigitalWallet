@@ -59,6 +59,21 @@ class PendingPaymentFailureServiceTest {
         inOrder.verify(paymentEventOutboxService).saveWithdrawalFailed(payment);
     }
 
+    @Test
+    void failsAPendingDepositAndThenEmitsDepositFailed() {
+        Payment payment = Payment.builder().id(paymentId).type(PaymentType.DEPOSIT).status(PaymentStatus.PENDING).build();
+        when(paymentRepository.findById(paymentId)).thenReturn(Mono.just(payment));
+        when(paymentRepository.save(payment)).thenReturn(Mono.just(payment));
+        when(paymentEventOutboxService.saveDepositFailed(payment)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.fail(paymentId, "CURRENCY_MISMATCH")).verifyComplete();
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(payment.getReason()).isEqualTo("CURRENCY_MISMATCH");
+        verify(paymentEventOutboxService).saveDepositFailed(payment);
+        verify(paymentEventOutboxService, never()).saveWithdrawalFailed(any());
+    }
+
     @ParameterizedTest
     @EnumSource(value = PaymentStatus.class, names = "PENDING", mode = EnumSource.Mode.EXCLUDE)
     void doesNotFailAPaymentThatIsNotPending(PaymentStatus status) {

@@ -9,7 +9,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-class PaymentAccountRejectedIntegrationTest extends AbstractRejectedWithdrawalIntegrationTest {
+class PaymentAccountRejectedIntegrationTest extends AbstractRejectedPaymentIntegrationTest {
 
     @Autowired
     private PaymentAccountRejectedConsumerService consumerService;
@@ -22,7 +22,7 @@ class PaymentAccountRejectedIntegrationTest extends AbstractRejectedWithdrawalIn
             "ACCOUNT_KYC_NOT_CHECKED",
             "PAYMENT_LIMIT_EXCEEDED"})
     void failsThePaymentAndPublishesWithdrawalFailed(String reason) {
-        assertFailsThePaymentAndPublishesWithdrawalFailed(reason);
+        assertFailsThePaymentAndPublishesTheFailure(reason);
     }
 
     @Override
