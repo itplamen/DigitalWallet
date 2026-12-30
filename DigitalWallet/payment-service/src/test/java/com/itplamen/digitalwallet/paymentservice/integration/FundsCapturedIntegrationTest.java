@@ -22,7 +22,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
-class FundsCapturedIntegrationTest extends AbstractWithdrawalSagaIntegrationTest {
+class FundsCapturedIntegrationTest extends AbstractPaymentSagaIntegrationTest {
 
     private static final String WITHDRAWAL_COMPLETED = "WithdrawalCompleted";
     private static final String INBOX_CONSUMER = "payment-funds-captured";

@@ -20,7 +20,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
-abstract class AbstractRejectedWithdrawalIntegrationTest extends AbstractWithdrawalSagaIntegrationTest {
+abstract class AbstractRejectedWithdrawalIntegrationTest extends AbstractPaymentSagaIntegrationTest {
 
     private static final String WITHDRAWAL_FAILED = "WithdrawalFailed";
 

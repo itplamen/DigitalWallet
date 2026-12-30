@@ -42,7 +42,7 @@ import static org.awaitility.Awaitility.await;
 @Import(TestcontainersConfiguration.class)
 @AutoConfigureWebTestClient
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-abstract class AbstractWithdrawalSagaIntegrationTest {
+abstract class AbstractPaymentSagaIntegrationTest {
 
     protected static final Duration TIMEOUT = Duration.ofSeconds(30);
 
@@ -69,17 +69,30 @@ abstract class AbstractWithdrawalSagaIntegrationTest {
         return PaymentStatus.FUNDS_RESERVED;
     }
 
+    protected PaymentType paymentType() {
+        return PaymentType.WITHDRAWAL;
+    }
+
     @BeforeEach
-    void createWithdrawal() {
+    void createPayment() {
         payment = paymentRepository.save(Payment.builder()
                         .accountId(UUID.randomUUID())
-                        .type(PaymentType.WITHDRAWAL)
+                        .type(paymentType())
                         .amount(new BigDecimal("25.50"))
                         .currency("EUR")
                         .status(initialStatus())
                         .createdAt(Instant.now())
                         .build())
                 .block();
+    }
+
+    protected void postChargeSucceeded(UUID chargeId) {
+        webTestClient.post().uri("/webhooks/charges/succeeded")
+                .header("X-Webhook-Secret", webhookSecret)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("chargeId", chargeId, "paymentId", payment.getId()))
+                .exchange()
+                .expectStatus().isOk();
     }
 
     protected void postPayoutSucceeded(UUID payoutId) {

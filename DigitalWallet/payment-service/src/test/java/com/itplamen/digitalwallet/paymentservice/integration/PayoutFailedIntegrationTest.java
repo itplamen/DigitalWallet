@@ -11,7 +11,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class PayoutFailedIntegrationTest extends AbstractWithdrawalSagaIntegrationTest {
+class PayoutFailedIntegrationTest extends AbstractPaymentSagaIntegrationTest {
 
     private static final String PAYOUT_FAILED = "PayoutFailed";
     private static final String REASON = "AMOUNT_LIMIT_EXCEEDED";
