@@ -95,6 +95,15 @@ abstract class AbstractPaymentSagaIntegrationTest {
                 .expectStatus().isOk();
     }
 
+    protected void postChargeFailed(UUID chargeId, String reason) {
+        webTestClient.post().uri("/webhooks/charges/failed")
+                .header("X-Webhook-Secret", webhookSecret)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("chargeId", chargeId, "paymentId", payment.getId(), "reason", reason))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
     protected void postPayoutSucceeded(UUID payoutId) {
         webTestClient.post().uri("/webhooks/payouts/succeeded")
                 .header("X-Webhook-Secret", webhookSecret)

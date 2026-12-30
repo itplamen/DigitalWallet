@@ -31,6 +31,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PaymentEventOutboxServiceDepositOutcomeTest {
 
+    private static final String REASON = "AMOUNT_LIMIT_EXCEEDED";
+
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Mock
@@ -39,7 +41,7 @@ class PaymentEventOutboxServiceDepositOutcomeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("depositEvents")
     void storesAnUnpublishedEventKeyedByThePayment(
-            String eventType, BiFunction<PaymentEventOutboxService, Payment, Mono<Void>> saveEvent) {
+            String eventType, String reason, BiFunction<PaymentEventOutboxService, Payment, Mono<Void>> saveEvent) {
         PaymentEventOutboxService service = new PaymentEventOutboxService(
                 new OutboxMessageWriter(objectMapper, outboxMessageRepository));
         Payment payment = Payment.builder()
@@ -47,6 +49,7 @@ class PaymentEventOutboxServiceDepositOutcomeTest {
                 .accountId(UUID.randomUUID())
                 .amount(new BigDecimal("12.5"))
                 .currency("EUR")
+                .reason(REASON)
                 .build();
         when(outboxMessageRepository.save(any(OutboxMessage.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
@@ -66,6 +69,7 @@ class PaymentEventOutboxServiceDepositOutcomeTest {
         assertThat(payload.get("accountId").asString()).isEqualTo(payment.getAccountId().toString());
         assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("12.5");
         assertThat(payload.get("currency").asString()).isEqualTo("EUR");
+        assertThat(payload.path("reason").asString(null)).isEqualTo(reason);
     }
 
     private static Stream<Arguments> depositEvents() {
@@ -73,8 +77,11 @@ class PaymentEventOutboxServiceDepositOutcomeTest {
                 PaymentEventOutboxService::saveDepositConfirmed;
         BiFunction<PaymentEventOutboxService, Payment, Mono<Void>> depositCompleted =
                 PaymentEventOutboxService::saveDepositCompleted;
+        BiFunction<PaymentEventOutboxService, Payment, Mono<Void>> depositFailed =
+                PaymentEventOutboxService::saveDepositFailed;
         return Stream.of(
-                Arguments.of("DepositConfirmed", depositConfirmed),
-                Arguments.of("DepositCompleted", depositCompleted));
+                Arguments.of("DepositConfirmed", null, depositConfirmed),
+                Arguments.of("DepositCompleted", null, depositCompleted),
+                Arguments.of("DepositFailed", REASON, depositFailed));
     }
 }

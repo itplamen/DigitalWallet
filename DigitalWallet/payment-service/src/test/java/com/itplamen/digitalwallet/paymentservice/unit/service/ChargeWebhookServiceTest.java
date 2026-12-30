@@ -1,5 +1,6 @@
 package com.itplamen.digitalwallet.paymentservice.unit.service;
 
+import com.itplamen.digitalwallet.paymentservice.dto.ChargeFailedWebhookRequest;
 import com.itplamen.digitalwallet.paymentservice.dto.ChargeSucceededWebhookRequest;
 import com.itplamen.digitalwallet.paymentservice.entity.Payment;
 import com.itplamen.digitalwallet.paymentservice.entity.PaymentStatus;
@@ -34,6 +35,9 @@ import static org.mockito.Mockito.when;
 class ChargeWebhookServiceTest {
 
     private static final String SUCCEEDED_CONSUMER = "payment-charge-succeeded-webhook";
+
+    private static final String FAILED_CONSUMER = "payment-charge-failed-webhook";
+    private static final String REASON = "AMOUNT_LIMIT_EXCEEDED";
 
     @Mock
     private InboxMessageProcessor inboxMessageProcessor;
@@ -86,6 +90,41 @@ class ChargeWebhookServiceTest {
         StepVerifier.create(service.handleChargeSucceeded(request())).verifyComplete();
 
         verifyNoInteractions(paymentRepository, paymentEventOutboxService);
+    }
+
+    @Test
+    void marksThePaymentFailedWithTheReasonAndThenEmitsDepositFailed() {
+        Payment payment = payment(PaymentStatus.WALLET_VALIDATED);
+        runsOperation(FAILED_CONSUMER);
+        when(paymentRepository.findById(paymentId)).thenReturn(Mono.just(payment));
+        when(paymentRepository.save(payment)).thenReturn(Mono.just(payment));
+        when(paymentEventOutboxService.saveDepositFailed(payment)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.handleChargeFailed(failedRequest())).verifyComplete();
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(payment.getReason()).isEqualTo(REASON);
+        assertThat(payment.getExternalReference()).isEqualTo(chargeId.toString());
+        assertThat(payment.getUpdatedAt()).isNotNull();
+        InOrder inOrder = inOrder(paymentRepository, paymentEventOutboxService);
+        inOrder.verify(paymentRepository).save(payment);
+        inOrder.verify(paymentEventOutboxService).saveDepositFailed(payment);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PaymentStatus.class, names = "WALLET_VALIDATED", mode = EnumSource.Mode.EXCLUDE)
+    void emitsNoDepositFailedForAPaymentThatIsNotWalletValidated(PaymentStatus status) {
+        runsOperation(FAILED_CONSUMER);
+        when(paymentRepository.findById(paymentId)).thenReturn(Mono.just(payment(status)));
+
+        StepVerifier.create(service.handleChargeFailed(failedRequest())).verifyComplete();
+
+        verify(paymentRepository, never()).save(any());
+        verifyNoInteractions(paymentEventOutboxService);
+    }
+
+    private ChargeFailedWebhookRequest failedRequest() {
+        return new ChargeFailedWebhookRequest(chargeId, paymentId, REASON);
     }
 
     private void runsOperation(String consumer) {
