@@ -3,3 +3,4 @@
 **/target
 **/.mvn/wrapper/maven-wrapper.jar
 .env
+acceptance-tests

@@ -75,4 +75,13 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>acceptance</id>
+            <modules>
+                <module>acceptance-tests</module>
+            </modules>
+        </profile>
+    </profiles>
 </project>

@@ -11,7 +11,7 @@ services:
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
@@ -25,7 +25,7 @@ services:
     image: mongo:8
     command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
-      - "27017:27017"
+      - "${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -38,12 +38,12 @@ services:
     image: apache/kafka:4.3.1
     hostname: kafka
     ports:
-      - "9092:9092"
+      - "${KAFKA_PORT:-9092}:9092"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: "broker,controller"
       KAFKA_LISTENERS: "INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
-      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9092"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_PORT:-9092}"
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
       KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
@@ -83,7 +83,7 @@ services:
       SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     ports:
-      - "8080:8080"
+      - "${ACCOUNT_SERVICE_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/actuator/health"]
       interval: 10s
@@ -110,7 +110,7 @@ services:
       SPRING_FLYWAY_PASSWORD: ${TRANSFER_DB_PASSWORD:?Set TRANSFER_DB_PASSWORD in .env}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     ports:
-      - "8081:8081"
+      - "${TRANSFER_SERVICE_PORT:-8081}:8081"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8081/actuator/health"]
       interval: 10s
@@ -138,7 +138,7 @@ services:
       SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     ports:
-      - "8082:8082"
+      - "${WALLET_SERVICE_PORT:-8082}:8082"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8082/actuator/health"]
       interval: 10s
@@ -169,7 +169,7 @@ services:
       BANK_MOCK_BASE_URL: http://bank-mock-service:8086
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-local-webhook-secret}
     ports:
-      - "8083:8083"
+      - "${PAYMENT_SERVICE_PORT:-8083}:8083"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8083/actuator/health"]
       interval: 10s
@@ -226,7 +226,7 @@ services:
       SPRING_MONGODB_URI: mongodb://mongo:27017/querydb?directConnection=true
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     ports:
-      - "8085:8085"
+      - "${QUERY_SERVICE_PORT:-8085}:8085"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8085/actuator/health"]
       interval: 10s
@@ -243,7 +243,7 @@ services:
       PAYMENT_SERVICE_BASE_URL: http://payment-service:8083
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-local-webhook-secret}
     ports:
-      - "8086:8086"
+      - "${BANK_MOCK_PORT:-8086}:8086"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8086/actuator/health"]
       interval: 10s
