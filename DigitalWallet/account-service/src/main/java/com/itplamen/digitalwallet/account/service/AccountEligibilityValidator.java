@@ -17,14 +17,20 @@ public class AccountEligibilityValidator {
 
     private final AccountRepository accountRepository;
 
-    public Mono<ValidationResult> validateTransferAccounts(UUID sourceAccountId, UUID targetAccountId) {
+    public Mono<ValidationResult> validateTransferAccounts(
+            UUID sourceAccountId,
+            UUID targetAccountId,
+            BigDecimal amount) {
         if (sourceAccountId == null || targetAccountId == null) {
             return Mono.error(new IllegalArgumentException("Transfer source and target account IDs are required"));
+        }
+        if (amount == null || amount.signum() <= 0) {
+            return Mono.error(new IllegalArgumentException("Transfer amount must be positive"));
         }
 
         return accountRepository.findByIds(sourceAccountId, targetAccountId)
                 .collectMap(Account::getId)
-                .map(accounts -> validateTransferAccounts(accounts, sourceAccountId, targetAccountId));
+                .map(accounts -> validateTransferAccounts(accounts, sourceAccountId, targetAccountId, amount));
     }
 
     public Mono<ValidationResult> validatePaymentAccount(UUID accountId, BigDecimal amount) {
@@ -41,7 +47,7 @@ public class AccountEligibilityValidator {
                     if (reason != null) {
                         return ValidationResult.rejected(reason);
                     }
-                    if (account.getTransferLimit() == null || amount.compareTo(account.getTransferLimit()) > 0) {
+                    if (exceedsTransferLimit(account, amount)) {
                         return ValidationResult.rejected("PAYMENT_LIMIT_EXCEEDED");
                     }
                     return ValidationResult.accepted();
@@ -52,16 +58,25 @@ public class AccountEligibilityValidator {
     private ValidationResult validateTransferAccounts(
             Map<UUID, Account> accounts,
             UUID sourceAccountId,
-            UUID targetAccountId) {
-        String sourceFailure = accountEligibilityFailure(accounts.get(sourceAccountId), AccountRole.SOURCE);
+            UUID targetAccountId,
+            BigDecimal amount) {
+        Account source = accounts.get(sourceAccountId);
+        String sourceFailure = accountEligibilityFailure(source, AccountRole.SOURCE);
         if (sourceFailure != null) {
             return ValidationResult.rejected(sourceFailure);
+        }
+        if (exceedsTransferLimit(source, amount)) {
+            return ValidationResult.rejected("TRANSFER_LIMIT_EXCEEDED");
         }
 
         String targetFailure = accountEligibilityFailure(accounts.get(targetAccountId), AccountRole.TARGET);
         return targetFailure == null
                 ? ValidationResult.accepted()
                 : ValidationResult.rejected(targetFailure);
+    }
+
+    private boolean exceedsTransferLimit(Account account, BigDecimal amount) {
+        return account.getTransferLimit() == null || amount.compareTo(account.getTransferLimit()) > 0;
     }
 
     private String accountEligibilityFailure(Account account, AccountRole role) {

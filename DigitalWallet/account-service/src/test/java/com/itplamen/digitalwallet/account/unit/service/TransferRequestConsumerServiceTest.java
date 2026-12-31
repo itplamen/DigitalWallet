@@ -52,7 +52,7 @@ class TransferRequestConsumerServiceTest {
     @Test
     void storesAccountsValidatedWhenBothAccountsAreEligible() {
         runsOperation();
-        when(accountEligibilityValidator.validateTransferAccounts(event.sourceAccountId(), event.targetAccountId()))
+        when(accountEligibilityValidator.validateTransferAccounts(event.sourceAccountId(), event.targetAccountId(), event.amount()))
                 .thenReturn(Mono.just(new ValidationResult(true, null)));
         when(outboxMessageService.saveAccountsValidated(event)).thenReturn(Mono.empty());
 
@@ -66,7 +66,7 @@ class TransferRequestConsumerServiceTest {
     @Test
     void storesAccountsRejectedWithReasonWhenValidationFails() {
         runsOperation();
-        when(accountEligibilityValidator.validateTransferAccounts(event.sourceAccountId(), event.targetAccountId()))
+        when(accountEligibilityValidator.validateTransferAccounts(event.sourceAccountId(), event.targetAccountId(), event.amount()))
                 .thenReturn(Mono.just(new ValidationResult(false, "SOURCE_KYC_NOT_CHECKED")));
         when(outboxMessageService.saveAccountsRejected(new AccountsRejectedEvent(event.id(), "SOURCE_KYC_NOT_CHECKED")))
                 .thenReturn(Mono.empty());
@@ -89,7 +89,7 @@ class TransferRequestConsumerServiceTest {
     @Test
     void propagatesValidationFailure() {
         runsOperation();
-        when(accountEligibilityValidator.validateTransferAccounts(event.sourceAccountId(), event.targetAccountId()))
+        when(accountEligibilityValidator.validateTransferAccounts(event.sourceAccountId(), event.targetAccountId(), event.amount()))
                 .thenReturn(Mono.error(new IllegalStateException("db down")));
 
         StepVerifier.create(service.handle(eventId, event)).expectErrorMessage("db down").verify();

@@ -21,7 +21,8 @@ public class TransferRequestConsumerService {
 
     public Mono<Void> handle(UUID eventId, TransferRequestedEvent event) {
         return inboxMessageProcessor.process(eventId, CONSUMER, () ->
-                accountEligibilityValidator.validateTransferAccounts(event.sourceAccountId(), event.targetAccountId())
+                accountEligibilityValidator.validateTransferAccounts(
+                                event.sourceAccountId(), event.targetAccountId(), event.amount())
                         .flatMap(validation -> validation.valid()
                                 ? outboxMessageService.saveAccountsValidated(event)
                                 : outboxMessageService.saveAccountsRejected(

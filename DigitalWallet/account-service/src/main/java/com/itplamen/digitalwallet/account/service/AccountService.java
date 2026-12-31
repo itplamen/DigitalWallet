@@ -14,12 +14,15 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 import org.springframework.transaction.reactive.TransactionalOperator;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AccountService {
+
+    private static final BigDecimal DEFAULT_TRANSFER_LIMIT = new BigDecimal("5000");
 
     private final AccountRepository accountRepository;
     private final OutboxMessageService outboxMessageService;
@@ -33,7 +36,8 @@ public class AccountService {
                 .customerName(customerName)
                 .email(email)
                 .status(AccountStatus.ACTIVE)
-                .kycChecked(false)
+                .kycChecked(true)
+                .transferLimit(DEFAULT_TRANSFER_LIMIT)
                 .createdAt(now)
                 .build();
 
