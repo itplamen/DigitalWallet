@@ -8,13 +8,17 @@ import com.itplamen.digitalwallet.notificationservice.service.SseNotificationHub
 import com.itplamen.digitalwallet.platform.inbox.entity.InboxMessage;
 import com.itplamen.digitalwallet.platform.inbox.repository.InboxMessageRepository;
 import com.itplamen.digitalwallet.platform.messaging.header.EventHeaders;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.testcontainers.kafka.KafkaContainer;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -22,6 +26,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.Map;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -45,6 +51,8 @@ class TransferFailedConsumerIntegrationTest {
     private InboxMessageRepository inboxMessageRepository;
     @Autowired
     private SseNotificationHub sseNotificationHub;
+    @Autowired
+    private KafkaContainer kafka;
 
     private final UUID transferId = UUID.randomUUID();
     private final UUID sourceAccountId = UUID.randomUUID();
@@ -115,6 +123,23 @@ class TransferFailedConsumerIntegrationTest {
             assertThat(inboxMessages()).isEmpty();
             assertThat(sourceStream).isEmpty();
         });
+    }
+
+    @Test
+    void deadLettersAFailedEventWithoutAReason() {
+        publish(payload("null"));
+
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class))) {
+            consumer.subscribe(List.of(TRANSFER_EVENTS_TOPIC + "-dlt"));
+            await().atMost(TIMEOUT).until(() -> StreamSupport
+                    .stream(consumer.poll(Duration.ofMillis(500)).spliterator(), false)
+                    .anyMatch(record -> transferId.toString().equals(record.key())));
+        }
     }
 
     private String payload(String reasonJson) {

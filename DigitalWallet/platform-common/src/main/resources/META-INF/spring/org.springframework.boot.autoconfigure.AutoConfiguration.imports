@@ -1,3 +1,4 @@
 com.itplamen.digitalwallet.platform.idempotency.config.IdempotencyAutoConfiguration
 com.itplamen.digitalwallet.platform.outbox.config.OutboxAutoConfiguration
 com.itplamen.digitalwallet.platform.inbox.config.InboxAutoConfiguration
+com.itplamen.digitalwallet.platform.messaging.config.KafkaErrorHandlingAutoConfiguration
