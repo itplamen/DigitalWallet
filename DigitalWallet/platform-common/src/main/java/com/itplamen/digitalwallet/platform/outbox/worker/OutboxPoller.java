@@ -6,6 +6,7 @@ import com.itplamen.digitalwallet.platform.outbox.repository.OutboxMessageReposi
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
+import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.UUID;
@@ -21,8 +22,8 @@ public class OutboxPoller {
     private final String topic;
 
     @Scheduled(fixedDelay = 2000)
-    public void pollAndPublishEvents() {
-        outboxMessageRepository.findUnpublished(BATCH_SIZE)
+    public Mono<Void> pollAndPublishEvents() {
+        return outboxMessageRepository.findUnpublished(BATCH_SIZE)
                 .flatMap(message -> kafkaEventProducer.publish(
                                 topic,
                                 message.getAggregateId(),
@@ -38,6 +39,6 @@ public class OutboxPoller {
                             .doOnSuccess(count -> log.info("Published and marked {} outbox messages for topic {}", count, topic));
                 })
                 .doOnError(error -> log.error("Failed to relay outbox messages to topic {}", topic, error))
-                .subscribe();
+                .then();
     }
 }
